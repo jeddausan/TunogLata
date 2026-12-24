@@ -81,7 +81,8 @@ export function Backing() {
   useEffect(() => { const box = list.current, row = box?.children[at] as HTMLElement | undefined; if (row) box!.scrollTo({ top: row.offsetTop - box!.clientHeight / 2 + row.clientHeight / 2, behavior: 'smooth' }) }, [at])
 
   return (
-    <section className="page">
+    <section className="page split">
+      <div className="col">
       <div className="nowchord"><strong>{playing && pos?.bar === 0 ? Math.floor(pos.step / 4) + 1 : now?.name ?? '–'}</strong><span>{playing && pos?.bar === 0 ? 'Count-in' : next ? `Next: ${next.name}` : 'Press play and jam along'}</span></div>
       <div className="bars" ref={list}>{bars.map((bar, i) => <div key={i} className={at === i ? 'now' : ''}>{bar.map((c, k) => <span key={k + '-' + nth++}>{c.name}</span>)}</div>)}</div>
       <div className="dock"><button className={playing ? 'big live' : 'big'} disabled={!bars.length} onClick={toggle}>{playing ? 'Stop' : 'Play backing track'}</button></div>
@@ -90,6 +91,8 @@ export function Backing() {
       <div className="btns"><button onClick={() => change({ text: transposeSheet(b.text, -1) })}>Key down</button><button onClick={() => change({ text: transposeSheet(b.text, 1) })}>Key up</button></div>
       <Pick start label="Style" value={b.style} onChange={style => change({ style, bpm: STYLES.find(s => s.id === style)!.bpm })}>{STYLES.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Pick>
       <Stepper label="Tempo" unit=" bpm" value={b.bpm} min={40} max={240} step={2} onChange={bpm => change({ bpm })} />
+      </div>
+      <div className="col">
       <h2>Band</h2>
       <Toggle label="Drums" on={b.drums} onChange={drums => change({ drums })} />
       <Toggle label="Chords" on={b.keys} onChange={keys => change({ keys })} />
@@ -101,6 +104,7 @@ export function Backing() {
       <h2>Saved backing tracks</h2>
       {data.backings.map(x => <div className="row" key={x.id}><button className="rowmain" onClick={() => { set({ backing: x.setup }); say(`Loaded ${x.name}`) }}><strong>{x.name}</strong><span>{x.setup.bpm} bpm, {STYLES.find(s => s.id === x.setup.style)!.name}</span></button><Delete what={x.name} onDelete={() => set(d => ({ backings: d.backings.filter(y => y.id !== x.id) }))} /></div>)}
       <SaveAs label="Name this backing track" onSave={name => set(d => ({ backings: [...d.backings, { id: newId(), name, setup: d.backing }] }))} />
+      </div>
     </section>
   )
 }

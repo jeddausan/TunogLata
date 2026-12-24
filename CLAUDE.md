@@ -21,6 +21,7 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 - Spacing: only 8, 16 and 24px. 8px inside a group, 24px between groups. One margin for everything. Equal padding on every side of a card. 8px between buttons.
 - Buttons need a 48px touch area. Most are drawn 40px tall with an invisible 4px extension, because the first version looked too big on a phone.
 - Animation: always ease-out, never linear. 200 to 300ms. List items appear a few milliseconds apart. Buttons press to 0.96 and spring back. Menus open from the button tapped.
+- Wide screens (960px and up, at least 560px tall): the tools are a side menu and screens marked `split` show two `.col` columns. Below that, the phone layout; check both.
 - `tests/spacing.test.ts` checks many of these rules.
 - Simple words in the UI, and errors that say what to do next.
 

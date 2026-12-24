@@ -158,10 +158,10 @@ export function Studio() {
     } catch { setError('The mix could not be saved. The device may be out of space.') }
     if (alive.current) setState('idle')
   }
-  if (!p) return <section className="page"><p className="hint">Opening your project…</p></section>
+  if (!p) return <section className="page wide"><p className="hint">Opening your project…</p></section>
   const busy = state === 'record' || state === 'busy'
   return (
-    <section className="page">
+    <section className="page wide">
       <div className="card head3">
         <div><small>Time counter</small><strong className={pos < 0 ? 'count' : ''}>{pos < 0 ? `-${Math.ceil(-pos / (60 / data.metro.bpm))}` : stamp(pos)}</strong></div>
         <div><small>Tempo</small><strong>{data.metro.bpm} <em>BPM</em></strong></div>

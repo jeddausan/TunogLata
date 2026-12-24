@@ -61,6 +61,9 @@ main:has(.dock) { padding-bottom: calc(16px + var(--nav) + 16px + 56px + var(--o
 .page { display: grid; gap: var(--in); }
 /* A heading or .new starts a group: 8 of grid gap plus 16 makes 24. */
 .page > :is(h2, .new):not(:first-child) { margin-top: 16px; }
+/* Columns only exist on a wide screen; on a phone their contents stay in one list. */
+.col { display: contents; }
+.col > :is(h2, .new):not(:first-child), .col + .col > :is(h2, .new):first-child { margin-top: 16px; }
 .subnav { margin-bottom: var(--out); }
 nav { position: fixed; z-index: 5; inset: auto 0 0; padding: 0 var(--pad) env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; gap: 8px; background: var(--card); border-top: 1px solid var(--edge); }
 @media (min-width: 640px) { nav { padding-inline: calc(50% - 304px); } }
@@ -125,15 +128,15 @@ dialog.leaving { transform: scale(.96); }
 @keyframes show { from { opacity: 0; } }
 @keyframes arrive { from { transform: translateY(16px); opacity: 0; } }
 /* Lists arrive one after another, 25 ms apart. */
-.page > :not(.dock), .sheet > *, .sheet .row { animation: arrive .25s var(--out-ease) backwards; }
-:is(.page, .sheet, .group) > :nth-child(2) { animation-delay: 25ms; }
-:is(.page, .sheet, .group) > :nth-child(3) { animation-delay: 50ms; }
-:is(.page, .sheet, .group) > :nth-child(4) { animation-delay: 75ms; }
-:is(.page, .sheet, .group) > :nth-child(5) { animation-delay: 100ms; }
-:is(.page, .sheet, .group) > :nth-child(6) { animation-delay: 125ms; }
-:is(.page, .sheet, .group) > :nth-child(7) { animation-delay: 150ms; }
-:is(.page, .sheet, .group) > :nth-child(8) { animation-delay: 175ms; }
-:is(.page, .sheet, .group) > :nth-child(n+9) { animation-delay: 200ms; }
+.page > :not(.dock):not(.col), .col > *, .sheet > *, .sheet .row { animation: arrive .25s var(--out-ease) backwards; }
+:is(.page, .col, .sheet, .group) > :nth-child(2) { animation-delay: 25ms; }
+:is(.page, .col, .sheet, .group) > :nth-child(3) { animation-delay: 50ms; }
+:is(.page, .col, .sheet, .group) > :nth-child(4) { animation-delay: 75ms; }
+:is(.page, .col, .sheet, .group) > :nth-child(5) { animation-delay: 100ms; }
+:is(.page, .col, .sheet, .group) > :nth-child(6) { animation-delay: 125ms; }
+:is(.page, .col, .sheet, .group) > :nth-child(7) { animation-delay: 150ms; }
+:is(.page, .col, .sheet, .group) > :nth-child(8) { animation-delay: 175ms; }
+:is(.page, .col, .sheet, .group) > :nth-child(n+9) { animation-delay: 200ms; }
 .toast { animation: show .2s ease-out; }
 /* While the splash plays, the first screen waits, and the header leaves room for the arriving logo. */
 .booting .page > * { animation-play-state: paused !important; }
@@ -395,3 +398,26 @@ a.btn { text-decoration: none; } .hint a { color: var(--on-nav); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 @media (max-width: 372px) { .top:has(.stopclick) h1 { visibility: hidden; } nav { gap: 0; } nav span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* Laptop: the tools move to a side menu and the main screens use two columns. Short screens keep the phone layout. */
+@media (min-width: 960px) and (min-height: 560px) {
+  :root { --side: 200px; }
+  body { padding-left: calc(var(--side)); }
+  nav { inset: 0 auto 0 0; width: var(--side); padding: calc(72px + var(--pad)) var(--in) var(--pad); grid-template-columns: 1fr; align-content: start; justify-content: stretch; border-top: 0; border-right: 1px solid var(--edge); }
+  nav button { display: flex; justify-content: flex-start; align-items: center; gap: 16px; padding: 0 16px; min-height: 48px; border-radius: var(--br); font-size: 14px; }
+  nav [aria-current] { box-shadow: inset 3px 0 var(--main); background: var(--nav-on); }
+  .top { left: 0; transform: none; max-width: none; }
+  main { max-width: 1120px; padding-bottom: var(--out); }
+  main:has(.dock) { padding-bottom: calc(16px + 56px + var(--out)); }
+  .dock { left: calc(50% + var(--side) / 2); padding-bottom: 16px; }
+  .toast { left: calc(50% + var(--side) / 2); bottom: calc(16px + 72px); }
+  .subnav, .page:not(.split, .wide, .home) { width: 100%; max-width: 720px; margin-inline: auto; }
+  .page.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .page.split > * { grid-column: 1 / -1; }
+  .page.split > .col { grid-column: auto; display: grid; gap: var(--in); align-content: start; }
+  .col > :first-child, .col + .col > :is(h2, .new):first-child { margin-top: 0; }
+  .page.home { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .page.home > * { grid-column: 1 / -1; }
+  .page.home > .widget { grid-column: span 1; }
+  .home .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

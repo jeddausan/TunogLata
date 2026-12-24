@@ -94,7 +94,8 @@ export function Effects() {
   })
   const mine = data.fxPresets.find(x => `mine:${x.id}` === fx.preset)
   return (
-    <section className="page">
+    <section className="page split">
+      <div className="col">
       <div className="card">
         <Toggle label="Effects" on={fx.on} onChange={on => set(d => ({ fx: { ...d.fx, on } }))} />
         <div className="presetrow">
@@ -107,6 +108,8 @@ export function Effects() {
         </div>
       </div>
       <div className="card"><strong>Graphic EQ</strong><Equalizer eq={fx.eq} onChange={eq => change({ eq })} /></div>
+      </div>
+      <div className="col">
       <div className="info">
         <div className="card unit"><Toggle label="Reverb" on={fx.reverb.on} onChange={on => change({ reverb: { ...fx.reverb, on } })} />
           <label className="mini">Space<select value={fx.reverb.space} onChange={e => change({ reverb: { ...fx.reverb, on: true, space: e.target.value as Space } })}><option>Room</option><option>Hall</option><option>Plate</option></select></label>
@@ -124,6 +127,7 @@ export function Effects() {
         <Toggle label="Limiter" on={fx.limiter} onChange={limiter => change({ limiter })} /></div>
       {error && <p className="error" role="alert">{error}</p>}
       <p className="hint">Effects shape everything the app plays: songs, recordings, grooves and backing tracks. Live input adds a short delay on phones. Use headphones with it, or it will squeal.</p>
+      </div>
       <div className="dock"><button className={source === 'riff' ? 'big live' : 'big'} onClick={riff}><Icon d={source === 'riff' ? STOP : PLAY} />{source === 'riff' ? 'Stop riff' : 'Test riff'}</button><button className={source === 'mic' ? 'big live' : 'big alt'} onClick={() => void live()}>{source === 'mic' ? 'Stop input' : 'Live input'}</button></div>
       {menu && <Sheet menu title="My presets" onClose={() => setMenu(false)}>
         <SaveAs label="Name this sound" onSave={name => { const id = newId(); set(d => ({ fxPresets: [...d.fxPresets, { id, name, fx: d.fx }], fx: { ...d.fx, preset: `mine:${id}` } })); say(`Saved ${name}`); setMenu(false) }} />

@@ -56,7 +56,8 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
   }
 
   return (
-    <section className="page metro">
+    <section className="page metro split">
+      <div className="col">
       {list && songs.length > 0 && <div className="card gig">
         <div><small>{list.name}, song {gig!.at + 1} of {songs.length}</small><strong>{songs[gig!.at]?.title}</strong><small>{songs[gig!.at]?.bpm ? `${songs[gig!.at].bpm} bpm` : 'No tempo saved for this song'}</small></div>
         <div className="btns"><button disabled={!gig!.at} onClick={() => goSong(gig!.id, gig!.at - 1)}>Prev</button><button disabled={gig!.at >= songs.length - 1} onClick={() => goSong(gig!.id, gig!.at + 1)}>Next</button><button className="quiet" onClick={() => { setGig(null); band.showSong(null) }}>End</button></div>
@@ -85,6 +86,8 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
         </Pick>
       </div>
       <Stepper label="Beats in a bar" value={m.beats.length} min={1} max={16} onChange={n => setBeats(n > m.beats.length ? [...m.beats, 1] : m.beats.slice(0, n))} />
+      </div>
+      <div className="col">
       <h2>Tempo division</h2>
       <Seg label="Tempo division" value={m.sub} options={SUBDIVISIONS.map(s => ({ ...s, name: SUB_NAMES[s.id], icon: <Notes n={s.offsets.length} /> }))} onChange={sub => change({ sub })} />
       <div className="two new">
@@ -110,6 +113,7 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
       <h2>Saved settings</h2>
       {data.presets.map(p => <div className="row" key={p.id}><button className="rowmain" onClick={() => { set({ metro: p.config }); say(`Loaded ${p.name}`) }}><strong>{p.name}</strong><span>{p.config.bpm} bpm, {p.config.meter === 'custom' ? `${p.config.beats.length} beats` : p.config.meter}</span></button><Delete what={p.name} onDelete={() => set(d => ({ presets: d.presets.filter(x => x.id !== p.id) }))} /></div>)}
       <SaveAs label="Name these settings" onSave={name => set(d => ({ presets: [...d.presets, { id: newId(), name, config: d.metro }] }))} />
+      </div>
       <div className="dock round-dock">
         <button className="card setmode" onClick={() => setChoosing(true)}><strong>Setlist Mode</strong><small>{list ? `${list.name} (${gig!.at + 1}/${songs.length})` : 'Choose a set'}</small></button>
         <button className={ctl.playing ? 'play live' : 'play'} aria-label={ctl.playing ? 'Stop' : 'Start'} onClick={ctl.toggle}><Icon d={ctl.playing ? STOP : PLAY} /></button>

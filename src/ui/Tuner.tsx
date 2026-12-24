@@ -86,7 +86,8 @@ export function Tuner() {
   const active = mode === 'tones' ? tone : reading ? reading.stringIndex : locked
 
   return (
-    <section className="page tuner">
+    <section className="page tuner split">
+      <div className="col">
       <Wave mic={mic} state={reading ? (ok ? 'ok' : 'on') : 'idle'} />
       <div className={'readout new' + (ok ? ' ok' : '')} aria-live="off">
         <p className={'status' + (ok ? ' ok' : '')}><strong>{ok ? '0 / IN TUNE' : status}</strong></p>
@@ -107,6 +108,8 @@ export function Tuner() {
           </button>
         ))}
       </div>
+      </div>
+      <div className="col">
       {mode === 'mic' && <div className="card new">
         <Toggle label="Auto Mode" on={locked === null} onChange={v => { setLocked(v ? null : reading?.stringIndex ?? 0); smooth.current.reset(); setReading(null) }} />
         <p className="hint">{locked === null ? 'Finds the string for you. Tap a string to lock onto it.' : `Listening only for the ${noteName(tuning.notes[locked])} string.`}</p>
@@ -117,6 +120,7 @@ export function Tuner() {
       <div className="info new">
         <button className="card" onClick={() => setChoosing(true)}><small>Tuning</small><strong>{tuning.name}</strong><small>{tuning.group}</small></button>
         <button className="card" onClick={() => setRef(true)}><small>Reference</small><strong>{data.a4} Hz</strong><small>Concert pitch A</small></button>
+      </div>
       </div>
       {mode === 'mic' && <div className="dock"><button className={mic ? 'big live' : 'big'} disabled={opening} onClick={listen}>{mic ? 'Stop listening' : opening ? 'Opening microphone…' : 'Start tuning'}</button></div>}
 
