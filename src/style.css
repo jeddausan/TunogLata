@@ -402,11 +402,12 @@ a.btn { text-decoration: none; } .hint a { color: var(--on-nav); }
 
 /* The band mixer: one strip for each member, side by side. */
 .mixer { display: flex; gap: 8px; overflow-x: auto; align-items: stretch; padding: 8px; margin: 0 -8px; }
-.strip { flex: none; width: 112px; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--card); border-radius: var(--cr); text-align: center; }
+.strip { flex: none; width: 152px; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--card); border-radius: var(--cr); text-align: center; }
 .strip .name { width: 100%; padding: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 750; min-height: var(--tap); }
 .strip .mini { display: grid; gap: 8px; font-size: 12px; color: var(--dim); }
 .strip select { width: 100%; }
-.strip fieldset { display: flex; flex-direction: column; gap: 8px; align-items: center; border: 0; padding: 0; margin: 0; min-width: 0; }
+.strip fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; justify-items: center; border: 0; padding: 0; margin: 0; min-width: 0; }
+.strip fieldset > :is(.peak, .fader, small) { grid-column: 1 / -1; }
 .strip fieldset button { width: 100%; padding: 8px; font-size: 12px; }
 .strip.locked fieldset { opacity: .45; pointer-events: none; }
 .dial { display: grid; justify-items: center; }
@@ -425,21 +426,23 @@ input[type=range].fader::-moz-range-thumb { width: 32px; height: 16px; border-ra
 .stereo span { width: 8px; border-radius: 8px; background: var(--deep); overflow: hidden; }
 .stereo i { display: block; height: 100%; background: var(--good); transform-origin: bottom; }
 .stereo .l { transform: scaleY(var(--left, 0)); } .stereo .r { transform: scaleY(var(--right, 0)); }
+.mixer .strip:not(.main) { flex: 1 0 152px; }
+.strip.main { width: 112px; }
 .strip.main .fader { margin-top: auto; }
 
 /* Laptop: the tools move to a side menu and the main screens use two columns. Short screens keep the phone layout. */
 @media (min-width: 960px) and (min-height: 560px) {
   :root { --side: 200px; }
   body { padding-left: calc(var(--side)); }
-  nav { inset: 0 auto 0 0; width: var(--side); padding: calc(72px + var(--pad)) var(--in) var(--pad); grid-template-columns: 1fr; align-content: start; justify-content: stretch; border-top: 0; border-right: 1px solid var(--edge); }
+  nav { inset: 0 auto 0 0; width: var(--side); padding: calc(56px + var(--out)) var(--pad) var(--pad); grid-template-columns: 1fr; align-content: start; justify-content: stretch; border-top: 0; border-right: 1px solid var(--edge); }
   nav button { display: flex; justify-content: flex-start; align-items: center; gap: 16px; padding: 0 16px; min-height: 48px; border-radius: var(--br); font-size: 14px; }
   nav [aria-current] { box-shadow: inset 3px 0 var(--main); background: var(--nav-on); }
-  .top { left: 0; transform: none; max-width: none; }
-  main { max-width: 1120px; padding-bottom: var(--out); }
+  .top { left: 0; transform: none; max-width: none; padding-inline: var(--out); }
+  /* One column for every screen, so tabs, cards and buttons share the same two edges. */
+  main { max-width: 1040px; padding: calc(56px + var(--out)) var(--out) var(--out); }
   main:has(.dock) { padding-bottom: calc(16px + 56px + var(--out)); }
   .dock { left: calc(50% + var(--side) / 2); padding-bottom: 16px; }
   .toast { left: calc(50% + var(--side) / 2); bottom: calc(16px + 72px); }
-  .subnav, .page:not(.split, .wide, .home) { width: 100%; max-width: 720px; margin-inline: auto; }
   .page.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
   .page.split > * { grid-column: 1 / -1; }
   .page.split > .col { grid-column: auto; display: grid; gap: var(--in); align-content: start; }
