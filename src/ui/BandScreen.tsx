@@ -43,9 +43,8 @@ export function BandScreen() {
   }
 
   return (
-    <section className="page split">
+    <section className="page split band">
       <div className="col">
-      {!band.role && <Connect />}
       <div className="btns">
         <button className={hearing ? 'live' : 'alt'} onClick={() => void hear()}>{hearing ? 'Stop my instrument' : 'Hear my instrument'}</button>
         <button onClick={() => void band.findDevices()}>Find inputs</button>
@@ -58,6 +57,7 @@ export function BandScreen() {
       </div>
 
       <div className="col">
+      {!band.role && <Connect first />}
       {band.role === 'lead' && <Recording />}
       <div className="card">
         <strong>{one.you ? 'Your sound' : `${one.name}’s sound`}</strong>
@@ -152,12 +152,13 @@ function Recording() {
   )
 }
 
-function Connect() {
+/** `first` puts it at the top on a phone, before the mixer. */
+function Connect({ first }: { first?: boolean }) {
   const band = useBand()
   const [typed, setTyped] = useState('')
   const { data, set } = useStore()
   return (
-    <div className="card">
+    <div className={first ? 'card first' : 'card'}>
       <label className="field"><span>Your name in the band</span><input value={data.player} maxLength={30} placeholder="Ana" onChange={e => set({ player: e.target.value })} /></label>
       {!band.role ? <>
         <p>Connect other devices to share the click, the song on screen, sound settings and recording.</p>
