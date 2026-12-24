@@ -2,15 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>KYVON</title>
-<meta name="claude:search" content="KYVON is a practice toolkit for bass players and other musicians: tuner, metronome, key and chord detector, fretboard explorer, groove builder, backing tracks, song slow-downer, songbook with setlists, recorder, exercises and ear training. Dark studio look with orange buttons and teal highlights, sized for a phone.">
+<title>KLÉVO</title>
+<meta name="claude:search" content="KLÉVO is a practice toolkit for bass players and other musicians: tuner, metronome, key and chord detector, fretboard explorer, groove builder, backing tracks, song slow-downer, songbook with setlists, recorder, exercises and ear training. Dark studio look with orange buttons and teal highlights, sized for a phone.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#090e1f">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="KYVON">
+<meta name="apple-mobile-web-app-title" content="KLÉVO">
 <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./launch/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./launch/1290x2796.png">
 <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./launch/1284x2778.png">
@@ -26,7 +26,7 @@
 /* Splash screen: in the page itself so it shows before the app has loaded. The logo is one sprite cut into parts. */
 html { background: #090e1f; }
 #splash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; }
-#splash .ground { position: absolute; inset: 0; background: radial-gradient(120% 56% at 0% 0%, #ff592d2b, transparent 62%), radial-gradient(110% 60% at 100% 38%, #832fc347, transparent 64%), radial-gradient(120% 56% at 8% 100%, #0eeed621, transparent 62%), linear-gradient(180deg, #0d152c, #090e1f 58%, #070a18); }
+#splash .ground { position: absolute; inset: 0; background: radial-gradient(120% 56% at 0% 0%, #ff592d57, transparent 62%), radial-gradient(110% 60% at 100% 38%, #832fc385, transparent 64%), radial-gradient(120% 56% at 8% 100%, #0eeed647, transparent 62%), linear-gradient(180deg, #0d152c, #090e1f 58%, #070a18); }
 #splash .art { position: relative; width: 256px; height: 282.39px; }
 #splash .art div, #splash i { position: absolute; }
 #splash .art div { transform-origin: 0 0; }
@@ -52,7 +52,7 @@ html { background: #090e1f; }
 </style>
 </head>
 <body>
-<div id="splash" role="img" aria-label="KYVON, for musicians. Developed by Jed Dausan"><div class="ground"></div><div class="art"><div class="mark" style="left:38px;top:0;width:180px;height:202.33px"><img class="can" src="./mark.png" alt="" width="180"></div><div class="word" style="top:219.49px"><i class="letter" style="--d:360ms">K</i><i class="letter" style="--d:400ms">Y</i><i class="letter hot" style="--d:440ms">V</i><i class="letter hot" style="--d:480ms">O</i><i class="letter hot" style="--d:520ms">N</i></div><div class="line" style="top:269px"><i class="tag" style="--d:660ms">FOR MUSICIANS</i></div></div><p class="by">Developed by <b>Jed Dausan</b></p></div>
+<div id="splash" role="img" aria-label="KLÉVO, for musicians. Developed by Jed Dausan"><div class="ground"></div><div class="art"><div class="mark" style="left:38px;top:0;width:180px;height:202.33px"><img class="can" src="./mark.png" alt="" width="180"></div><div class="word" style="top:219.49px"><i class="letter" style="--d:360ms">K</i><i class="letter" style="--d:400ms">L</i><i class="letter" style="--d:440ms">É</i><i class="letter" style="--d:480ms">V</i><i class="letter" style="--d:520ms">O</i></div><div class="line" style="top:269px"><i class="tag" style="--d:660ms">FOR MUSICIANS</i></div></div><p class="by">Developed by <b>Jed Dausan</b></p></div>
 <script>(() => { const s = document.getElementById("splash"), root = document.documentElement; if (sessionStorage.getItem("quiet")) { sessionStorage.removeItem("quiet"); s.remove(); return } root.classList.add("booting"); if (navigator.standalone) s.querySelector(".art").style.marginTop = innerHeight - screen.height + "px"; const p = new Image(); p.src = "./mark.png"; let begun = false; const go = () => { if (begun) return; if (document.hidden) { document.addEventListener("visibilitychange", go, { once: true }); return } begun = true;
 /* iPhones keep their own launch picture on top for a moment after the page is ready. Starting right away would play the animation behind it. */
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { s.dataset.t = performance.now(); s.classList.add("go") }, navigator.standalone ? 450 : 0))) };

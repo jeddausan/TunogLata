@@ -1,4 +1,4 @@
-# KYVON
+# KLÉVO
 
 A practice toolkit for bass players and other musicians. It runs in the browser, installs on Android and iPhone, and works offline.
 

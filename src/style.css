@@ -1,4 +1,4 @@
-/* KYVON, AUDIOLAB look. Components use only the named colors below. */
+/* KLÉVO, AUDIOLAB look. Components use only the named colors below. */
 :root {
   /* Spacing: 8 inside a group, 16 page margin and card padding, 24 between groups. Nothing else. */
   --in: 8px; --pad: 16px; --out: 24px; --tap: 40px; --slate: #6b7399; --nav: 56px; --r: 12px;
@@ -520,9 +520,9 @@ input[type=range]:not(.fader)::-moz-range-thumb { background: var(--knob); box-s
 /* The background: soft light in the logo's colours over the navy. It stays put while the page scrolls. */
 body { background: none; }
 body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(120% 56% at 0% 0%, color-mix(in srgb, var(--main) 17%, transparent), transparent 62%),
-    radial-gradient(110% 60% at 100% 38%, #832fc347, transparent 64%),
-    radial-gradient(120% 56% at 8% 100%, #0eeed621, transparent 62%),
+  background: radial-gradient(120% 56% at 0% 0%, color-mix(in srgb, var(--main) 34%, transparent), transparent 62%),
+    radial-gradient(110% 60% at 100% 38%, #832fc385, transparent 64%),
+    radial-gradient(120% 56% at 8% 100%, #0eeed647, transparent 62%),
     linear-gradient(180deg, #0d152c, var(--bg) 58%, #070a18); }
 .top { background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .dock { background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 82%, transparent) 34%); }
