@@ -1,0 +1,52 @@
+/** The player's instrument, heard through their channel strip and the effects. One at a time, shared by every screen. */
+import { audio, openMic } from './audio'
+import { output } from './fx'
+import type { Strip } from './strip'
+
+interface Live { set: (s: Strip, level: number) => void; peak: () => number; close: () => void }
+let live: Live | null = null, turn = 0
+let now: { strip: Strip; level: number } | null = null
+const watchers = new Set<() => void>()
+const tell = () => watchers.forEach(f => f())
+export const onLive = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f) } }
+export const isLive = () => !!live
+/** Loudest recent sample in dB, after the strip. */
+export const livePeak = () => live?.peak() ?? -100
+
+async function open(strip: Strip, level: number): Promise<void> {
+  const mine = ++turn
+  const mic = await openMic()
+  if (mine !== turn) return mic.close()
+  const c = audio()
+  const pad = c.createGain(), cut = c.createBiquadFilter(), gain = c.createGain(), low = c.createBiquadFilter(), mid = c.createBiquadFilter(), high = c.createBiquadFilter(), meter = c.createAnalyser(), pan = c.createStereoPanner(), vol = c.createGain()
+  cut.type = 'highpass'; low.type = 'lowshelf'; low.frequency.value = 100; mid.type = 'peaking'; mid.frequency.value = 1000; mid.Q.value = 0.8; high.type = 'highshelf'; high.frequency.value = 8000
+  meter.fftSize = 1024; vol.gain.value = 0
+  mic.gain.connect(pad).connect(cut).connect(gain).connect(low).connect(mid).connect(high).connect(meter)
+  high.connect(pan).connect(vol).connect(output())
+  const buf = new Float32Array(1024)
+  live = {
+    set: (s, l) => {
+      const to = (a: AudioParam, v: number) => a.setTargetAtTime(v, c.currentTime, 0.02)
+      to(pad.gain, s.pad ? 0.05 : 1); to(cut.frequency, s.lowcut ? 80 : 10); to(gain.gain, 10 ** (s.gain / 20))
+      to(low.gain, s.low); to(mid.gain, s.mid); to(high.gain, s.high); to(pan.pan, s.pan / 100); to(vol.gain, 1.5 * l / 100)
+    },
+    peak: () => { meter.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v)); return m > 0 ? Math.max(-100, 20 * Math.log10(m)) : -100 },
+    close: () => { vol.disconnect(); mic.close() },
+  }
+  live.set(now?.strip ?? strip, now?.level ?? level)
+  tell()
+}
+
+export function startLive(strip: Strip, level: number) {
+  stopLive()
+  now = { strip, level }
+  return open(strip, level)
+}
+export function stopLive() {
+  turn++
+  if (!live) return
+  live.close(); live = null; tell()
+}
+export function setStrip(strip: Strip, level: number) { now = { strip, level }; live?.set(strip, level) }
+/** Opens the input again, after a different one was chosen. */
+export function restartLive() { if (live && now) { const n = now; stopLive(); void open(n.strip, n.level).catch(() => tell()) } }
