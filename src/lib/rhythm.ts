@@ -92,6 +92,12 @@ export class Sequencer {
   }
 }
 
+/** Seconds to move my next click (beat `beat`, at `next`) so bars start when the leader's do. */
+export function barShift(next: number, beat: number, beats: number, len: number, leadNext: number, leadBeat: number): number {
+  const off = leadNext + (beat - leadBeat) * len - next, bar = beats * len
+  return off - bar * Math.round(off / bar)
+}
+
 /** Tap tempo: averages recent taps and starts over after a three second pause. */
 export class TapTempo {
   private taps: number[] = []

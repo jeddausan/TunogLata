@@ -9,7 +9,7 @@ Installable web app (PWA) for musicians, mainly bass guitarists. Developer: Jed 
 
 ## Stack
 
-React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts, UI library or Tailwind. English only.
+React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts, database, UI library or Tailwind (Play together uses PeerJS's public service only to pair devices). English only.
 
 - `src/lib/`: logic without UI. `src/ui/`: screens; `kit.tsx` has the shared controls. `src/style.css`: all design tokens are at the top.
 - Settings and saved items: localStorage `tunoglata.v1`. Every field goes through `clean()` in `src/lib/store.ts`, so add new fields there or they are lost. Never break data people already saved.

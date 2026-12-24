@@ -13,6 +13,10 @@ A practice toolkit for bass players and other musicians. It runs in the browser,
 | Effects and EQ (headphones button) | 10-band EQ, reverb, delay, compressor, limiter, meters |
 | Detect (from Home) | Key and chords live, bassline to tab |
 
+## Play together
+
+Settings > Play together connects devices with a 6-digit code. The leader's metronome and open song show on the others, and songs, setlists and grooves can be sent across. [PeerJS](https://peerjs.com)'s free service introduces the devices; no account or database. Pairing needs internet.
+
 ## Website
 
 Every push to `main` tests, builds and publishes the site through `.github/workflows/pages.yml`. In the repository, set **Settings > Pages > Source** to **GitHub Actions**. On GitHub's free plan the repository must be public.

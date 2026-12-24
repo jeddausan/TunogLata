@@ -1,3 +1,4 @@
+import { useBand } from './Band'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { T, keyName, rankKeys, type Key } from '../lib/harmony'
 import { isChordLine, isTabLine, parseChord, transposeSheet } from '../lib/theory'
@@ -130,6 +131,10 @@ function Stage({ ids, start, set: setName, onClose }: { ids: string[]; start: nu
   const dlg = useRef<HTMLDialogElement>(null)
   const song = data.songs.find(s => s.id === ids[at])
   const pace = speed * 18
+  // Devices following along see the song that is open here.
+  const band = useBand()
+  useEffect(() => { band.showSong(song ?? null) }, [band.role, band.count, song?.id, song?.shift, song?.body])
+  useEffect(() => () => band.showSong(null), [band.role])
   useWakeLock(true)
   useEffect(() => {
     dlg.current!.showModal()

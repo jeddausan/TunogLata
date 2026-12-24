@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { load, save, type AppData } from './lib/store'
 import { applyAccent } from './lib/accent'
 import { setInput } from './lib/input'
+import { BandChip, BandProvider } from './ui/Band'
+import type { MetroConfig } from './lib/rhythm'
 import { release, startMetronome, takeOver, type Metronome as Engine } from './lib/audio'
 import { dayKey } from './lib/practice'
 import { useWakeLock } from './lib/wake'
@@ -59,12 +61,29 @@ export function App() {
     engine.current.stop(); engine.current = null; setTicking(false)
     if (ref.current.metro.trainer.on && from.current) set(d => ({ metro: { ...d.metro, bpm: from.current } }))
   }).current
-  const toggle = () => {
-    if (engine.current) { stop(); release(stop); return }
+  // While following a band, the leader's settings are played. Saved settings stay as they are.
+  const leader = useRef<MetroConfig | null>(null)
+  const begin = () => {
     takeOver(stop)
-    from.current = ref.current.metro.bpm
-    engine.current = startMetronome(() => ref.current.metro, bpm => set(d => ({ metro: { ...d.metro, bpm } })))
+    from.current = leader.current ? 0 : ref.current.metro.bpm
+    engine.current = startMetronome(
+      () => { const own = ref.current.metro, l = leader.current; return l ? { ...l, volume: own.volume, sound: own.sound, trainer: own.trainer.on ? { ...l.trainer, on: false } : l.trainer } : own },
+      bpm => { if (!leader.current) set(d => ({ metro: { ...d.metro, bpm } })) })
     setTicking(true)
+  }
+  const toggle = () => {
+    if (following.current) return say('The leader controls the click. Leave the band to use your own.')
+    if (engine.current) { stop(); release(stop); return }
+    begin()
+  }
+  const following = useRef(false)
+  const click = {
+    peek: () => engine.current?.peek() ?? null,
+    start: () => { stop(); release(stop); begin() },
+    stop: () => { stop(); release(stop) },
+    follow: (config: MetroConfig | null) => { leader.current = config && { ...config, trainer: { ...config.trainer, on: false } } },
+    align: (at: number, beat: number, bar: number) => engine.current?.align(at, beat, bar),
+    lock: (on: boolean) => { following.current = on },
   }
   useWakeLock(ticking)
 
@@ -117,7 +136,8 @@ export function App() {
   const sub = here.subs ? subs[page] : ''
   return (
     <StoreContext.Provider value={{ data, set, say, go, open }}>
-      <header className="top"><img className="logo" src="./mark.png" alt="" /><h1>Tunog<span>Lata</span></h1>{ticking && page !== 'metronome' && page !== 'home' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round" aria-label="Effects and EQ" aria-pressed={page === 'fx'} onClick={() => go('fx')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" /></svg></button><button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg></button></header>
+    <BandProvider click={click}>
+      <header className="top"><img className="logo" src="./mark.png" alt="" /><h1>Tunog<span>Lata</span></h1>{ticking && page !== 'metronome' && page !== 'home' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}<BandChip onOpen={() => setSettings(true)} />{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round" aria-label="Effects and EQ" aria-pressed={page === 'fx'} onClick={() => go('fx')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" /></svg></button><button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg></button></header>
       <main>
         {here.subs && <div className="subnav"><Seg label={here.name} value={sub} options={here.subs} onChange={s => go(`${page}/${s}`)} /></div>}
         {page === 'home' && <Home metro={ctl} timer={timer} />}
@@ -139,6 +159,7 @@ export function App() {
       <nav aria-label="Tools">{NAV.filter(n => !n.hidden).map(n => <button key={n.id} aria-current={n.id === (here.hidden ? 'home' : page) ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}</nav>
       {settings && <Settings onClose={() => setSettings(false)} install={install ? () => { void install.prompt(); setInstall(null) } : null} />}
       {msg && <div className="toast" role="status">{msg}</div>}
+    </BandProvider>
     </StoreContext.Provider>
   )
 }
