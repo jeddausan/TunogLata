@@ -18,3 +18,10 @@ describe('spacing rules', () => {
     for (const m of css.matchAll(/([^{}]*button[^{}]*)\{[^}]*min-height:\s*(\d+)px/g)) expect(Number(m[2]), m[1]).toBeGreaterThanOrEqual(48)
   })
 })
+
+describe('colors', () => {
+  it('uses cream text on every navy card', () => {
+    const rule = css.match(/([^{}]*)\{\s*--bg: var\(--navy\);[^}]*--ink: var\(--cream\)/)
+    for (const c of ['.readout', '.neck', '.grid', '.nowchord', '.today', '.recbox', '.filepick', '.stage', 'nav']) expect(rule?.[1]).toContain(c)
+  })
+})

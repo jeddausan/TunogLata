@@ -94,8 +94,7 @@ export function Tuner() {
       </div>
       <div className="strings" style={{ gridTemplateColumns: `repeat(${tuning.notes.length}, 1fr)` }}>
         {tuning.notes.map((n, i) => (
-          <button key={i} aria-pressed={active === i} className={active === i && ok ? 'ok' : ''} onClick={() => tapString(i)} style={{ '--w': `${Math.max(1.5, 7.5 - (n - 23) * 0.16)}px` } as React.CSSProperties}>
-            <i /><span>{noteName(n)}<sub>{octave(n)}</sub></span>
+          <button key={i} aria-pressed={active === i} className={active === i && ok ? 'ok' : ''} onClick={() => tapString(i)}><span>{noteName(n)}<sub>{octave(n)}</sub></span>
           </button>
         ))}
       </div>
