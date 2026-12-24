@@ -562,3 +562,5 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 .block strong { font-weight: 600; }
 .nowchord { background: none; box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--line); }
 .info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* In two columns, each column starts level with the other: no line or space above its first section. */
+@media (min-width: 960px) and (min-height: 560px) { .page.split > .col > .block:first-child { border-top: 0; padding-top: 0; } }
