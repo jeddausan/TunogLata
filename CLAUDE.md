@@ -1,0 +1,44 @@
+# TunogLata: notes for Claude
+
+Installable web app (PWA) for musicians, mainly bass guitarists. Developer: Jed Dausan. The README lists the screens.
+
+- Live site: https://jeddausan.github.io/TunogLata/
+- A push to `main` runs the tests, builds and publishes in about a minute (`.github/workflows/pages.yml`). Raise `version` in `package.json` with each release; Settings shows it.
+- Before pushing: `npm test` and `npm run build` (this also type-checks).
+
+## Stack
+
+React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts, UI library or Tailwind. English only.
+
+- `src/lib/`: logic without UI. `src/ui/`: screens; `kit.tsx` has the shared controls. `src/style.css`: all design tokens are at the top.
+- Settings and saved items: localStorage `tunoglata.v1`. Every field goes through `clean()` in `src/lib/store.ts`, so add new fields there or they are lost. Never break data people already saved.
+- Recordings and song files: IndexedDB `tunoglata`, version 2 (`takes`, `tracks`, `projects`).
+
+## Design rules
+
+- Dark only, no cream look. Main accent orange `#FF5625`, font Inter. Keep the UI compact and the header fixed.
+- Spacing: only 8, 16 and 24px. 8px inside a group, 24px between groups. One margin for everything. Equal padding on every side of a card. 8px between buttons.
+- Buttons need a 48px touch area. Most are drawn 40px tall with an invisible 4px extension, because the first version looked too big on a phone.
+- Animation: always ease-out, never linear. 200 to 300ms. List items appear a few milliseconds apart. Buttons press to 0.96 and spring back. Menus open from the button tapped.
+- `tests/spacing.test.ts` checks many of these rules.
+- Simple words in the UI, and errors that say what to do next.
+
+## Things that are easy to break
+
+- **Launch animation** (`index.html`, `src/main.tsx`): iPhone shows its own still picture first, so the animation waits until the page is visible, plus 450ms when installed. After a self-refresh it is skipped only if it already played. Reduce Motion turns it off on purpose.
+- **Updates:** the page reloads itself for a new version only within 20 seconds of opening and if nothing was touched.
+- **iPhone audio:** sound must start from a tap. The count-in plays and pauses the song during the tap so that it may start later (`unlock` in `src/ui/PlayAlong.tsx`).
+- **Click with a song:** mixed into the recording (`src/lib/beats.ts`), not played beside it, so it cannot drift. It assumes four beats to a bar.
+- **YouTube:** plays only in its own player. The app cannot hear it, so there are no chords, key change, bass level or click. Speeds are 50, 75, 100 and 125%. Never download its audio.
+- **Audius:** no key needed. Songs are held in memory only, never saved, and the artist is always credited with a link.
+
+## Not confirmed yet
+
+- YouTube playback on a real phone. YouTube refused to play in the test browser.
+- The count-in starting a song by itself on an iPhone.
+- Tuner, recorder timing and exercise scoring with a real bass.
+- YouTube results inside the app: needs the repository variable `YOUTUBE_KEY` (see the README), then a new publish run.
+
+## Ideas offered, not approved
+
+Ask before building any of these: foot pedal for stage mode, sharing songs and setlists by link, backing tracks that change key on each repeat, export to audio, MIDI or PDF, a bass tab player for the user's own files, a beginner bass course.
