@@ -74,7 +74,7 @@ export function Groove() {
 
   return (
     <section className="page wide">
-      <div className="card"><small>Beat Sequencer</small><strong className="patname">{saved?.name ?? style?.name ?? 'My own groove'}</strong><small>{g.bpm} BPM, 4/4, {g.data.steps} steps</small>
+      <div className="block"><small>Beat Sequencer</small><strong className="patname">{saved?.name ?? style?.name ?? 'My own groove'}</strong><small>{g.bpm} BPM, 4/4, {g.data.steps} steps</small>
         <label className="pick"><span>Start from a style</span><select value={style?.id ?? 'own'} onChange={e => { const st = STYLES.find(x => x.id === e.target.value); if (st) { set(d => ({ groove: { ...d.groove, bpm: st.bpm, data: st.groove } })); setFrom(0) } }}>{!style && <option value="own">My own groove</option>}{STYLES.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label></div>
       <div className="seqhead"><Slider label="Swing" unit="%" step={5} value={Math.round(g.data.amount * 100)} onChange={v => edit({ amount: v / 100, swing: v ? g.data.swing || 16 : g.data.swing })} />
         <div><small>Pattern Length</small><Seg label="Pattern Length" value={g.data.steps} options={[{ id: 16, name: '16' }, { id: 32, name: '32' }]} onChange={n => steps(n as 16 | 32)} /></div>

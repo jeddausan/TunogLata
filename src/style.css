@@ -313,7 +313,6 @@ a.btn { text-decoration: none; } .hint a { color: var(--on-nav); }
 .card small { color: var(--dim); font-size: 12px; font-weight: 500; line-height: 1.35; }
 .card strong { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
 .card > .icon, .open > .icon { color: var(--dim); }
-.info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 /* Home: tools are a list under plain headings, divided by hairlines. */
 .toollists { display: grid; gap: 24px; }
 .toollist { display: grid; align-content: start; break-inside: avoid; }
@@ -554,3 +553,12 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 .block .routine button:not(.stepper button) { background: none; box-shadow: none; padding: 8px 0; border-radius: 0; }
 .block .routine .stepper button:last-child { width: auto; min-width: 40px; padding: 0 8px; border-radius: var(--br); background: none; box-shadow: none; }
 .mixer button.name:not([aria-pressed=true]) { background: var(--raise); }
+/* Settings that open a list are rows: what it is, then what it is set to. */
+.settings { display: grid; border-top: 1px solid var(--line); }
+.settings button { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-content: center; min-height: 56px; padding: 8px 0; text-align: left; background: none; border-radius: 0; border-bottom: 1px solid var(--edge); }
+.settings small { color: var(--dim); font-size: 12px; font-weight: 500; }
+.settings small:first-child { grid-column: 1 / -1; }
+.picks { display: grid; }
+.block strong { font-weight: 600; }
+.nowchord { background: none; box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--line); }
+.info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
