@@ -18,6 +18,7 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 ## Design rules
 
 - Dark only, no cream look. Main accent orange `#FF5625`, font Inter. Keep the UI compact and the header fixed.
+- Neutral graphite greys. Orange is for actions and switched-on things; the chosen tab is raised grey with an orange underline. Buttons on cards are a shade lighter than the card.
 - Spacing: only 8, 16 and 24px. 8px inside a group, 24px between groups. One margin for everything. Equal padding on every side of a card. 8px between buttons.
 - Buttons need a 48px touch area. Most are drawn 40px tall with an invisible 4px extension, because the first version looked too big on a phone.
 - Animation: always ease-out, never linear. 200 to 300ms. List items appear a few milliseconds apart. Buttons press to 0.96 and spring back. Menus open from the button tapped.
