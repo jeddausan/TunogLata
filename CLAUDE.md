@@ -5,6 +5,7 @@ Installable web app (PWA) for musicians, mainly bass guitarists. Developer: Jed 
 - Live site: https://jeddausan.github.io/TunogLata/
 - A push to `main` runs the tests, builds and publishes in about a minute (`.github/workflows/pages.yml`). Raise `version` in `package.json` with each release; Settings shows it.
 - Before pushing: `npm test` and `npm run build` (this also type-checks).
+- Jed asked for finished changes to be committed, pushed and published without asking: once tests and build pass, merge into `main`, push, and check that the publish run succeeded. This doesn't cover starting ideas that aren't approved.
 
 ## Stack
 
