@@ -80,7 +80,7 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
   /** The follower's own sound, kept while the leader is changing it. */
   const own = useRef<({ fx: Fx; monitor: number } & Channel) | null>(null)
   const mine = useRef<{ id: string; started: number; done: (at: number) => Promise<Uint8Array | null> } | null>(null)
-  const round = useRef<{ id: string; started: number; names: Map<string, string>; parts: Map<string, Map<number, Uint8Array>>; got: Map<string, Uint8Array>; over: boolean } | null>(null)
+  const round = useRef<{ id: string; started: number; missed: string[]; names: Map<string, string>; parts: Map<string, Map<number, Uint8Array>>; got: Map<string, Uint8Array>; over: boolean } | null>(null)
   const myName = data.player.trim()
 
   const look = async () => {
@@ -114,7 +114,9 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
       // What was played reached the app a little late, so it is moved back by this device's measured delay.
       const x = cap.read(t0 + delay, Math.max(t0, Math.min(t1, t0 + LIMIT_SECS)) + delay)
       meterTake(null); cap.close(); mic.close()
-      return x.length > cap.rate * 0.2 ? new Uint8Array(await wav([loud(x)], cap.rate, 24).arrayBuffer()) : null
+      if (x.length <= cap.rate * 0.2) return null
+      if (!x.some(v => Math.abs(v) >= 0.005)) say('Your microphone gave no sound. Check the input in the Band tab, and keep the app open while recording.')
+      return new Uint8Array(await wav([loud(x)], cap.rate, 24).arrayBuffer())
     }
   }
   /** Keeps this device's own track in its Recorder, whether or not the leader gets it. */
@@ -141,7 +143,8 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
     round.current = null; setWaiting(null)
     const takes = [...r.got].map(([k, v]) => ({ name: r.names.get(k) ?? 'Player', wav: v }))
     if (!takes.length) return say('Nothing was recorded.')
-    projects.put(takeProject(takes, r.started)).then(() => say(`Saved ${takes.length} ${takes.length === 1 ? 'track' : 'tracks'} in Songs, Recorder`), () => say('No space left on this device to save the take.'))
+    const gone = r.missed.length ? `. Not recorded: ${r.missed.join(', ')}` : ''
+    projects.put(takeProject(takes, r.started)).then(() => say(`Saved ${takes.length} ${takes.length === 1 ? 'track' : 'tracks'} in Songs, Recorder${gone}`), () => say('No space left on this device to save the take.'))
   }
   /** Saves once every expected take has arrived. */
   const check = () => {
@@ -164,7 +167,8 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
     if (r) return
     const id = newCode(), at = wall() + 1500
     const names = new Map(Object.entries(players).filter(([, p]) => p.record).map(([k, p], i) => [k, p.name || `Player ${i + 2}`]))
-    const next = { id, started: Date.now(), names, parts: new Map(), got: new Map(), over: false }
+    const missed = Object.values(players).filter(p => !p.record).map(p => p.name || 'A member')
+    const next = { id, started: Date.now(), names, missed, parts: new Map(), got: new Map(), over: false }
     round.current = next
     link.current?.send({ t: 'rec', id, on: true, at })
     names.set('me', myName || 'Leader')
@@ -224,7 +228,10 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
     } else if (m.t === 'rec') {
       const at = m.at - bestOffset(pings.current.length ? pings.current : [{ a: 0, b: 0, c: 0 }])
       if (m.on) {
-        if (!allow.current.record) return void link.current?.send({ t: 'none', id: m.id })
+        if (!allow.current.record) {
+          say('The leader is recording, but not you. Switch on “Let the leader record me” for the next take.')
+          return void link.current?.send({ t: 'none', id: m.id })
+        }
         void startMine(m.id, at).catch(() => { mine.current = null; setRecording(false); link.current?.send({ t: 'none', id: m.id }) })
       } else if (mine.current?.id === m.id) {
         void stopMine(at).then(x => { if (!x) link.current?.send({ t: 'none', id: m.id }); else for (const p of split(m.id, x)) link.current?.send(p) })
@@ -269,7 +276,7 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
         const whole = collect(box, m); if (whole) r.got.set(from, whole)
         check()
       }
-      if (r && m.t === 'none' && m.id === r.id) { r.names.delete(from); say('One player couldn’t record.'); check() }
+      if (r && m.t === 'none' && m.id === r.id) { const who = r.names.get(from); if (who) { r.missed.push(who); r.names.delete(from); say(`${who} couldn’t record. Check their microphone.`) } check() }
       if (m.t === 'ping') { reply({ t: 'pong', a: m.a, b: wall() }); if (song.current.title) reply({ t: 'song', ...song.current }) }
       if (m.t === 'stuff') setOffer(m)
     },
