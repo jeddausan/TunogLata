@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { audio, audioMode, capture, makeTicker, micProblem, openMic, playClick, release, takeOver, type Capture, type Mic } from '../lib/audio'
-import { output } from '../lib/fx'
+import { impulse, output } from '../lib/fx'
 import { KINDS, isBandTake, loudness, overdub, picture, stamp, type Kind, type Project, type Track } from '../lib/multi'
 import { projects, saveFile, takes, type Take } from '../lib/files'
 import { loud, wav } from '../lib/shift'
+import { level as levelAll, squeeze, type Clip } from '../lib/edit'
+import { Editor, type Range } from './Editor'
 import { newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
 import { Delete, Icon, PLAY, Seg, Sheet, clock, useFrame, useStore } from './kit'
@@ -11,7 +13,33 @@ import { Delete, Icon, PLAY, Seg, Sheet, clock, useFrame, useStore } from './kit
 const make = (kind: Kind, n = 0): Track => ({ id: newId(), kind, name: KINDS.find(k => k.id === kind)!.name + (n ? ` ${n + 1}` : ''), mute: false, solo: false, volume: 0.8, start: 0, blob: null })
 const fresh = (): Project => ({ id: newId(), name: 'Scratchpad', date: Date.now(), master: 0.8, tracks: [make('bass')] })
 const LIMIT = 600
-interface Run { t0: number; from: number; sources: AudioBufferSourceNode[]; gains: Map<string, GainNode>; master: GainNode; stopClick: () => void; mic?: Mic; cap?: Capture; armed?: string; count: number }
+/** One reverb and one echo, shared by every track. Each track sends as much of itself as it is set to. */
+function room(c: BaseAudioContext, out: AudioNode) {
+  const verb = c.createConvolver(), echo = c.createDelay(1), again = c.createGain()
+  verb.buffer = impulse(c, 'Hall', 1.8); echo.delayTime.value = 0.3; again.gain.value = 0.35
+  verb.connect(out); echo.connect(again).connect(echo); echo.connect(out)
+  return { verb, echo }
+}
+/** A track's tone, compressor and pan, on the way to `out`. Returns where its sound goes in, and how to change it while playing. */
+function shape(c: BaseAudioContext, t: Track, out: AudioNode, fx: ReturnType<typeof room>) {
+  const cut = c.createBiquadFilter(), bass = c.createBiquadFilter(), mid = c.createBiquadFilter(), treble = c.createBiquadFilter()
+  const comp = c.createDynamicsCompressor(), pan = c.createStereoPanner(), verb = c.createGain(), echo = c.createGain()
+  cut.type = 'highpass'; bass.type = 'lowshelf'; bass.frequency.value = 150; mid.type = 'peaking'; mid.frequency.value = 800; mid.Q.value = 0.8; treble.type = 'highshelf'; treble.frequency.value = 3000
+  comp.attack.value = 0.008; comp.release.value = 0.2; comp.knee.value = 6
+  const set = (t: Track) => {
+    const s = squeeze(t.comp ?? 0)
+    cut.frequency.value = t.lowcut ? 90 : 10; bass.gain.value = t.bass ?? 0; mid.gain.value = t.mid ?? 0; treble.gain.value = t.treble ?? 0
+    comp.threshold.value = s.threshold; comp.ratio.value = s.ratio; pan.pan.value = (t.pan ?? 0) / 100
+    verb.gain.value = (t.reverb ?? 0) / 100; echo.gain.value = (t.echo ?? 0) / 150
+  }
+  set(t)
+  cut.connect(bass).connect(mid).connect(treble).connect(comp).connect(pan).connect(out)
+  pan.connect(verb).connect(fx.verb); pan.connect(echo).connect(fx.echo)
+  return { into: cut as AudioNode, set }
+}
+/** Seconds that reverb and echo ring on after the last note. */
+const ring = (tracks: Track[]) => (tracks.some(t => t.reverb || t.echo) ? 2.5 : 0)
+interface Run { until?: number; tones: Map<string, ReturnType<typeof shape>>; t0: number; from: number; sources: AudioBufferSourceNode[]; gains: Map<string, GainNode>; master: GainNode; stopClick: () => void; mic?: Mic; cap?: Capture; armed?: string; count: number }
 
 /** The recorder. With `band`, it plays back and mixes the band's takes instead of recording. */
 export function Studio({ band = false }: { band?: boolean }) {
@@ -31,6 +59,9 @@ export function Studio({ band = false }: { band?: boolean }) {
   const [list, setList] = useState<Take[]>([])
   const [url, setUrl] = useState<{ id: string; src: string } | null>(null)
   const sound = useRef(new Map<string, AudioBuffer>())
+  const [editing, setEditing] = useState(false)
+  const [range, setRange] = useState<Range>({ from: 0, to: 1e9 })
+  const history = useRef<{ tracks: Track[]; sound: Map<string, AudioBuffer> }[]>([])
   const [loaded, setLoaded] = useState(0)
   const run = useRef<Run | null>(null)
   const live = useRef({ p, click, metro: data.metro })
@@ -48,7 +79,7 @@ export function Studio({ band = false }: { band?: boolean }) {
 
   const open = async (x: Project) => {
     halt(); flush(); setP(x); setPos(0); setArm(x.tracks.find(t => !t.blob)?.id ?? x.tracks[0]?.id ?? '')
-    sound.current = new Map(); setLoaded(0)
+    sound.current = new Map(); setLoaded(0); history.current = []; setRange({ from: 0, to: 1e9 })
     for (const t of x.tracks) if (t.blob) { try { const b = await audio().decodeAudioData(await t.blob.arrayBuffer()); if (!alive.current) return; sound.current.set(t.id, b); setLoaded(n => n + 1) } catch { setError(`${t.name} could not be read.`) } }
   }
   const refresh = () => takes.all().then(l => alive.current && setList(l.filter(t => !!t.band === band))).catch(() => {})
@@ -67,10 +98,11 @@ export function Studio({ band = false }: { band?: boolean }) {
   const begin = (from: number, count: number, extra: Partial<Run>) => {
     const c = audio(), t0 = c.currentTime + 0.15 + count, x = live.current.p!
     const master = c.createGain(); master.gain.value = x.master; master.connect(output())
-    const sources: AudioBufferSourceNode[] = [], gains = new Map<string, GainNode>()
+    const sources: AudioBufferSourceNode[] = [], gains = new Map<string, GainNode>(), tones = new Map<string, ReturnType<typeof shape>>()
+    const fx = room(c, master)
     for (const t of x.tracks) {
       const b = sound.current.get(t.id)
-      const g = c.createGain(); g.gain.value = loudness(t, x.tracks); g.connect(master); gains.set(t.id, g)
+      const g = c.createGain(); g.gain.value = loudness(t, x.tracks); const tone = shape(c, t, master, fx); g.connect(tone.into); gains.set(t.id, g); tones.set(t.id, tone)
       // The track being recorded stays quiet, so you never hear the old take under the new one.
       if (!b || t.id === extra.armed || t.start + b.duration <= from) continue
       const s = c.createBufferSource(); s.buffer = b; s.connect(g)
@@ -88,7 +120,7 @@ export function Studio({ band = false }: { band?: boolean }) {
       }
     }
     const stopClick = makeTicker(tick); tick()
-    run.current = { t0, from, sources, gains, master, stopClick, count, ...extra }
+    run.current = { t0, from, sources, gains, tones, master, stopClick, count, ...extra }
   }
   const halt = useRef(() => {
     const r = run.current
@@ -97,7 +129,7 @@ export function Studio({ band = false }: { band?: boolean }) {
     if (alive.current) { setState('idle'); setLevel(0) }
   }).current
   // Mute, solo and volume act at once while playing.
-  useEffect(() => { const r = run.current; if (r && p) { const t = audio().currentTime; r.master.gain.setTargetAtTime(p.master, t, 0.02); p.tracks.forEach(x => r.gains.get(x.id)?.gain.setTargetAtTime(loudness(x, p.tracks), t, 0.02)) } }, [p])
+  useEffect(() => { const r = run.current; if (r && p) { const t = audio().currentTime; r.master.gain.setTargetAtTime(p.master, t, 0.02); p.tracks.forEach(x => { r.gains.get(x.id)?.gain.setTargetAtTime(loudness(x, p.tracks), t, 0.02); r.tones.get(x.id)?.set(x) }) } }, [p])
 
   const play = () => {
     if (state !== 'idle' || !length) return
@@ -144,20 +176,56 @@ export function Studio({ band = false }: { band?: boolean }) {
       let m = 0; for (const v of small.current) m = Math.max(m, Math.abs(v))
       setLevel(l => Math.max(m, l * 0.9))
       if (t > LIMIT) finish()
-    } else if (t >= length) { halt(); release(halt); setPos(0) }
+    } else if (t >= (r.until ?? length + ring(live.current.p!.tracks))) { const end = r.until ? r.from : 0; halt(); release(halt); setPos(end) }
   })
   const pause = () => { if (state === 'record') finish(); else if (state === 'play') { const t = pos; halt(); release(halt); setPos(t) } }
   const seek = (t: number) => { const on = state === 'play'; if (state === 'record') return; if (on) halt(); setPos(t); if (on) { begin(t, 0, {}); setState('play') } }
+
+  const playPart = () => {
+    const from = Math.min(range.from, length), to = Math.min(range.to, length)
+    halt(); takeOver(halt); audioMode('playback'); setError('')
+    begin(from, 0, { until: to }); setPos(from); setState('play')
+  }
+  /** Keeps what was there, so the change can be taken back. */
+  const remember = () => { history.current = [...history.current.slice(-9), { tracks: live.current.p!.tracks, sound: new Map(sound.current) }] }
+  const reshape = (ids: string[], f: (c: Clip, rate: number) => Clip | null, trim?: number) => {
+    halt(); release(halt); remember()
+    const next = live.current.p!.tracks.map(t => {
+      const b = sound.current.get(t.id)
+      if (!b || !ids.includes(t.id)) return t
+      const out = f({ start: t.start, x: b.getChannelData(0) }, b.sampleRate)
+      if (!out) { sound.current.delete(t.id); return { ...t, start: 0, blob: null } }
+      const n = audio().createBuffer(1, out.x.length, b.sampleRate)
+      n.copyToChannel(out.x as Float32Array<ArrayBuffer>, 0); sound.current.set(t.id, n)
+      return { ...t, start: Math.max(0, out.start - (trim ?? 0)), blob: wav([out.x], b.sampleRate, 24) }
+    })
+    edit(x => ({ ...x, tracks: next })); setLoaded(n => n + 1); setPos(0)
+    if (trim !== undefined) setRange({ from: 0, to: 1e9 })
+  }
+  /** Sliders report many steps, so a run of changes to one setting is one thing to undo. */
+  const lastTweak = useRef('')
+  const tweak = (ids: string[], c: Partial<Track>) => {
+    const what = ids.join() + Object.keys(c).join()
+    if (lastTweak.current !== what) { remember(); lastTweak.current = what }
+    edit(x => ({ ...x, tracks: x.tracks.map(t => (ids.includes(t.id) ? { ...t, ...c } : t)) }))
+  }
+  const undo = () => {
+    const h = history.current.pop()
+    if (!h) return
+    halt(); release(halt); lastTweak.current = ''; sound.current = h.sound
+    edit(x => ({ ...x, tracks: h.tracks })); setLoaded(n => n + 1); setPos(0); setRange({ from: 0, to: 1e9 })
+  }
 
   const mixdown = async () => {
     if (!p || !length) return
     setState('busy')
     try {
-      const rate = audio().sampleRate, off = new OfflineAudioContext(1, Math.ceil(length * rate), rate), m = off.createGain(), lim = off.createDynamicsCompressor()
+      const rate = audio().sampleRate, secs = length + ring(p.tracks), off = new OfflineAudioContext(2, Math.ceil(secs * rate), rate), m = off.createGain(), lim = off.createDynamicsCompressor()
       m.gain.value = p.master; lim.threshold.value = -2; lim.ratio.value = 20; lim.attack.value = 0.002; m.connect(lim).connect(off.destination)
-      for (const t of p.tracks) { const b = sound.current.get(t.id); if (!b) continue; const s = off.createBufferSource(), g = off.createGain(); s.buffer = b; g.gain.value = loudness(t, p.tracks); s.connect(g).connect(m); s.start(t.start) }
-      const out = (await off.startRendering()).getChannelData(0)
-      await takes.put({ id: newId(), name: `${p.name} mix`, date: Date.now(), secs: length, blob: wav([loud(out)], rate, 24), ...(band && { band }) }); say('Mix saved below'); void refresh()
+      const fx = room(off, m)
+      for (const t of p.tracks) { const b = sound.current.get(t.id); if (!b) continue; const s = off.createBufferSource(), g = off.createGain(); s.buffer = b; g.gain.value = loudness(t, p.tracks); s.connect(g).connect(shape(off, t, m, fx).into); s.start(t.start) }
+      const out = await off.startRendering(), stereo = p.tracks.some(t => t.pan || t.reverb)
+      await takes.put({ id: newId(), name: `${p.name} mix`, date: Date.now(), secs, blob: wav(levelAll(stereo ? [out.getChannelData(0), out.getChannelData(1)] : [out.getChannelData(0)]), rate, 24), ...(band && { band }) }); say('Mix saved below'); void refresh()
     } catch { setError('The mix could not be saved. The device may be out of space.') }
     if (alive.current) setState('idle')
   }
@@ -186,12 +254,14 @@ export function Studio({ band = false }: { band?: boolean }) {
           <button className="lane" aria-label={`Move to a place in ${t.name}`} disabled={busy} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); seek(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total) }}>
             {b ? picture(b.getChannelData(0), t.start, b.sampleRate, total).map((v, i) => <i key={i} style={{ height: `${Math.max(4, v * 100)}%`, opacity: v ? 1 : 0.35 }} />) : <span>{hot ? '' : !band && arm === t.id ? 'Ready to record here' : 'Empty'}</span>}
             {hot && <em style={{ left: `${(Math.max(0, run.current!.from) / total) * 100}%`, width: `${(Math.max(0, pos - run.current!.from) / total) * 100}%`, opacity: 0.35 + Math.min(0.6, level) }} />}
+            {editing && <u style={{ left: `${(Math.min(range.from, length) / total) * 100}%`, width: `${(Math.max(0, Math.min(range.to, length) - range.from) / total) * 100}%` }} />}
             <b style={{ left: `${(Math.max(0, pos) / total) * 100}%` }} />
           </button>
           <div className="between vol"><input type="range" aria-label={`${t.name} volume`} min={0} max={100} value={Math.round(t.volume * 100)} style={{ '--fill': `${t.volume * 100}%` } as React.CSSProperties} onChange={e => track(t.id, { volume: Number(e.target.value) / 100 })} />{!busy && <Delete label="✕" what={t.name} onDelete={() => { sound.current.delete(t.id); edit(x => ({ ...x, tracks: x.tracks.filter(y => y.id !== t.id) })) }} />}</div>
         </div>
       })}
-      <div className="btns new"><button onClick={() => { projects.all().then(l => setAll(l.filter(mine))).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button>{!band && <button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button>}</div>
+      {editing && length > 0 && <Editor tracks={p.tracks} length={length} range={range} onRange={setRange} onSound={reshape} onTrack={tweak} onPlay={playPart} onUndo={history.current.length ? undo : null} />}
+      <div className="btns new"><button onClick={() => { projects.all().then(l => setAll(l.filter(mine))).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || (!length && !editing)} aria-pressed={editing} onClick={() => setEditing(!editing)}>Edit</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button>{!band && <button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button>}</div>
       <p className="hint">{band ? 'Tap the name above to open another take.' : `${data.delay === null ? 'Tracks line up best after the sound delay check in Practice, Exercises. ' : ''}Use headphones, so the other tracks stay out of the new one.`}</p>
       {list.length > 0 && <h2>Mixes and takes</h2>}
       {list.map(t => <div className="card" key={t.id}>

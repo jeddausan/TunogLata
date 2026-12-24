@@ -36,7 +36,7 @@ interface Graph {
 let g: Graph | null = null
 let now: Fx = DEFAULT_FX, tempo = 100, shape = '', room = '', main = 1
 
-function impulse(c: AudioContext, space: Space, decay: number) {
+export function impulse(c: BaseAudioContext, space: Space, decay: number) {
   const n = Math.max(1, Math.round(c.sampleRate * Math.min(6, decay * 1.1))), b = c.createBuffer(2, n, c.sampleRate)
   const dull = { Room: 0.35, Hall: 0.6, Plate: 0.15 }[space], wait = Math.round({ Room: 0.004, Hall: 0.022, Plate: 0 }[space] * c.sampleRate)
   for (let ch = 0; ch < 2; ch++) {

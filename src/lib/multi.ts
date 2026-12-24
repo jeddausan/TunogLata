@@ -8,7 +8,7 @@ export const KINDS: { id: Kind; name: string; color: string; icon: string }[] = 
   { id: 'drums', name: 'Drums', color: 'snare', icon: 'M4 9c0-2 3.600-3.500 8-3.500S20 7 20 9s-3.600 3.500-8 3.500S4 11 4 9zM4 9v7c0 2 3.600 3.500 8 3.500s8-1.500 8-3.500V9' },
   { id: 'other', name: 'Track', color: 'hat', icon: 'M4 12h2l2-6 3 12 3-15 3 12 1.500-3H21' },
 ]
-export interface Track { id: string; name: string; kind: Kind; mute: boolean; solo: boolean; volume: number; start: number; blob: Blob | null }
+export interface Track { id: string; name: string; kind: Kind; mute: boolean; solo: boolean; volume: number; start: number; blob: Blob | null; pan?: number; bass?: number; mid?: number; treble?: number; lowcut?: boolean; comp?: number; reverb?: number; echo?: number }
 export interface Project { id: string; name: string; date: number; master: number; tracks: Track[]; band?: boolean }
 /** Band takes are listed in the Band tab. Ones saved before they were marked are known by their name. */
 export const isBandTake = (p: Project) => p.band ?? p.name.startsWith('Band take ')
