@@ -25,7 +25,7 @@ export function collect(box: Map<number, Uint8Array>, p: Part): Uint8Array | nul
 export function takeProject(takes: { name: string; wav: Uint8Array }[], date: number): Project {
   const d = new Date(date)
   return {
-    id: newId(), date, master: 0.8,
+    id: newId(), date, master: 0.8, band: true,
     name: `Band take ${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`,
     tracks: takes.map(t => ({ id: newId(), name: t.name, kind: 'other', mute: false, solo: false, volume: 0.8, start: 0, blob: new Blob([t.wav as Uint8Array<ArrayBuffer>], { type: 'audio/wav' }) })),
   }

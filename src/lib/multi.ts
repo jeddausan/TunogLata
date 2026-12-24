@@ -9,7 +9,9 @@ export const KINDS: { id: Kind; name: string; color: string; icon: string }[] = 
   { id: 'other', name: 'Track', color: 'hat', icon: 'M4 12h2l2-6 3 12 3-15 3 12 1.500-3H21' },
 ]
 export interface Track { id: string; name: string; kind: Kind; mute: boolean; solo: boolean; volume: number; start: number; blob: Blob | null }
-export interface Project { id: string; name: string; date: number; master: number; tracks: Track[] }
+export interface Project { id: string; name: string; date: number; master: number; tracks: Track[]; band?: boolean }
+/** Band takes are listed in the Band tab. Ones saved before they were marked are known by their name. */
+export const isBandTake = (p: Project) => p.band ?? p.name.startsWith('Band take ')
 
 /** How loud a track plays, given every mute and solo. */
 export const loudness = (t: Track, all: Track[]) => (t.mute || (all.some(x => x.solo) && !t.solo) ? 0 : t.volume)

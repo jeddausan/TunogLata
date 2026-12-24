@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { audio, audioMode, capture, makeTicker, micProblem, openMic, playClick, release, takeOver, type Capture, type Mic } from '../lib/audio'
 import { output } from '../lib/fx'
-import { KINDS, loudness, overdub, picture, stamp, type Kind, type Project, type Track } from '../lib/multi'
+import { KINDS, isBandTake, loudness, overdub, picture, stamp, type Kind, type Project, type Track } from '../lib/multi'
 import { projects, saveFile, takes, type Take } from '../lib/files'
 import { loud, wav } from '../lib/shift'
 import { newId } from '../lib/store'
@@ -13,13 +13,16 @@ const fresh = (): Project => ({ id: newId(), name: 'Scratchpad', date: Date.now(
 const LIMIT = 600
 interface Run { t0: number; from: number; sources: AudioBufferSourceNode[]; gains: Map<string, GainNode>; master: GainNode; stopClick: () => void; mic?: Mic; cap?: Capture; armed?: string; count: number }
 
-export function Studio() {
+/** The recorder. With `band`, it plays back and mixes the band's takes instead of recording. */
+export function Studio({ band = false }: { band?: boolean }) {
   const { data, set, say } = useStore()
   const [p, setP] = useState<Project | null>(null)
+  const [none, setNone] = useState(false)
+  const mine = (x: Project) => isBandTake(x) === band
   const [arm, setArm] = useState('')
   const [state, setState] = useState<'idle' | 'play' | 'record' | 'busy'>('idle')
   const [pos, setPos] = useState(0)
-  const [click, setClick] = useState(true)
+  const [click, setClick] = useState(!band)
   const [level, setLevel] = useState(0)
   const [error, setError] = useState('')
   const [adding, setAdding] = useState(false)
@@ -39,7 +42,7 @@ export function Studio() {
   // Saved a moment after each change, and when leaving.
   const keep = useRef<Project | null>(null)
   const flush = useRef(() => { const x = keep.current; keep.current = null; if (x) projects.put({ ...x, date: Date.now() }).catch(() => alive.current && setError('No space left on this device to save the project.')) }).current
-  const edit = (f: (x: Project) => Project) => setP(o => { if (!o) return o; const n = f(o); keep.current = n; return n })
+  const edit = (f: (x: Project) => Project) => setP(o => { if (!o) return o; const n = f(o); if (band) n.band = true; keep.current = n; return n })
   const track = (id: string, c: Partial<Track>) => edit(x => ({ ...x, tracks: x.tracks.map(t => (t.id === id ? { ...t, ...c } : t)) }))
   useEffect(() => { const t = setTimeout(flush, 500); return () => clearTimeout(t) }, [p, flush])
 
@@ -48,10 +51,10 @@ export function Studio() {
     sound.current = new Map(); setLoaded(0)
     for (const t of x.tracks) if (t.blob) { try { const b = await audio().decodeAudioData(await t.blob.arrayBuffer()); if (!alive.current) return; sound.current.set(t.id, b); setLoaded(n => n + 1) } catch { setError(`${t.name} could not be read.`) } }
   }
-  const refresh = () => takes.all().then(l => alive.current && setList(l)).catch(() => {})
+  const refresh = () => takes.all().then(l => alive.current && setList(l.filter(t => !!t.band === band))).catch(() => {})
   useEffect(() => {
     alive.current = true
-    projects.all().then(l => { if (alive.current) { setAll(l); void open(l[0] ?? fresh()) } }).catch(() => { if (alive.current) { setError('Projects can’t be saved in this browser mode.'); void open(fresh()) } })
+    projects.all().then(x => { const l = x.filter(mine); if (!alive.current) return; setAll(l); if (l[0]) void open(l[0]); else if (band) setNone(true); else void open(fresh()) }).catch(() => { if (alive.current) { setError('Projects can’t be saved in this browser mode.'); if (band) setNone(true); else void open(fresh()) } })
     void refresh()
     addEventListener('pagehide', flush)
     return () => { removeEventListener('pagehide', flush); halt(); release(halt); alive.current = false; flush() }
@@ -154,17 +157,23 @@ export function Studio() {
       m.gain.value = p.master; lim.threshold.value = -2; lim.ratio.value = 20; lim.attack.value = 0.002; m.connect(lim).connect(off.destination)
       for (const t of p.tracks) { const b = sound.current.get(t.id); if (!b) continue; const s = off.createBufferSource(), g = off.createGain(); s.buffer = b; g.gain.value = loudness(t, p.tracks); s.connect(g).connect(m); s.start(t.start) }
       const out = (await off.startRendering()).getChannelData(0)
-      await takes.put({ id: newId(), name: `${p.name} mix`, date: Date.now(), secs: length, blob: wav([loud(out)], rate, 24) }); say('Mix saved below'); void refresh()
+      await takes.put({ id: newId(), name: `${p.name} mix`, date: Date.now(), secs: length, blob: wav([loud(out)], rate, 24), ...(band && { band }) }); say('Mix saved below'); void refresh()
     } catch { setError('The mix could not be saved. The device may be out of space.') }
     if (alive.current) setState('idle')
   }
-  if (!p) return <section className="page wide"><p className="hint">Opening your project…</p></section>
+  const drop = async () => {
+    halt(); keep.current = null
+    await projects.remove(p!.id)
+    const l = (await projects.all()).filter(mine); setAll(l); setMenu(false)
+    if (l[0]) void open(l[0]); else { setP(null); setNone(true) }
+  }
+  if (!p) return <section className="page wide">{none ? <p className="hint">No band recordings yet. In Mixer, start a band and tap Record everyone.</p> : <p className="hint">Opening your project…</p>}</section>
   const busy = state === 'record' || state === 'busy'
   return (
     <section className="page wide">
       <div className="card head3">
         <div><small>Time counter</small><strong className={pos < 0 ? 'count' : ''}>{pos < 0 ? `-${Math.ceil(-pos / (60 / data.metro.bpm))}` : stamp(pos)}</strong></div>
-        <div><small>Tempo</small><strong>{data.metro.bpm} <em>BPM</em></strong></div>
+        {band ? <div><small>Length</small><strong>{clock(length)}</strong></div> : <div><small>Tempo</small><strong>{data.metro.bpm} <em>BPM</em></strong></div>}
         <label><small>Master Vol.</small><input type="range" aria-label="Master volume" min={0} max={100} value={Math.round(p.master * 100)} style={{ '--fill': `${p.master * 100}%` } as React.CSSProperties} onChange={e => edit(x => ({ ...x, master: Number(e.target.value) / 100 }))} /></label>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
@@ -173,17 +182,17 @@ export function Studio() {
         return <div className="track-card new" key={t.id} data-loaded={loaded} style={{ '--c': `var(--${k.color})` } as React.CSSProperties}>
           <div className="trackhead"><Icon d={k.icon} /><input aria-label="Track name" value={t.name} maxLength={40} onChange={e => track(t.id, { name: e.target.value })} /></div>
           <div className="trackbtns"><button aria-pressed={t.mute} onClick={() => track(t.id, { mute: !t.mute })}>Mute</button><button aria-pressed={t.solo} onClick={() => track(t.id, { solo: !t.solo })}>Solo</button>
-            <button className="arm" aria-pressed={arm === t.id} aria-label={`Record on ${t.name}`} disabled={busy} onClick={() => setArm(t.id)}><i /></button></div>
+            {!band && <button className="arm" aria-pressed={arm === t.id} aria-label={`Record on ${t.name}`} disabled={busy} onClick={() => setArm(t.id)}><i /></button>}</div>
           <button className="lane" aria-label={`Move to a place in ${t.name}`} disabled={busy} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); seek(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total) }}>
-            {b ? picture(b.getChannelData(0), t.start, b.sampleRate, total).map((v, i) => <i key={i} style={{ height: `${Math.max(4, v * 100)}%`, opacity: v ? 1 : 0.35 }} />) : <span>{hot ? '' : arm === t.id ? 'Ready to record here' : 'Empty'}</span>}
+            {b ? picture(b.getChannelData(0), t.start, b.sampleRate, total).map((v, i) => <i key={i} style={{ height: `${Math.max(4, v * 100)}%`, opacity: v ? 1 : 0.35 }} />) : <span>{hot ? '' : !band && arm === t.id ? 'Ready to record here' : 'Empty'}</span>}
             {hot && <em style={{ left: `${(Math.max(0, run.current!.from) / total) * 100}%`, width: `${(Math.max(0, pos - run.current!.from) / total) * 100}%`, opacity: 0.35 + Math.min(0.6, level) }} />}
             <b style={{ left: `${(Math.max(0, pos) / total) * 100}%` }} />
           </button>
           <div className="between vol"><input type="range" aria-label={`${t.name} volume`} min={0} max={100} value={Math.round(t.volume * 100)} style={{ '--fill': `${t.volume * 100}%` } as React.CSSProperties} onChange={e => track(t.id, { volume: Number(e.target.value) / 100 })} />{!busy && <Delete label="✕" what={t.name} onDelete={() => { sound.current.delete(t.id); edit(x => ({ ...x, tracks: x.tracks.filter(y => y.id !== t.id) })) }} />}</div>
         </div>
       })}
-      <div className="btns new"><button onClick={() => { projects.all().then(setAll).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button><button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button></div>
-      <p className="hint">{data.delay === null ? 'Tracks line up best after the sound delay check in Practice, Exercises. ' : ''}Use headphones, so the other tracks stay out of the new one.</p>
+      <div className="btns new"><button onClick={() => { projects.all().then(l => setAll(l.filter(mine))).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button>{!band && <button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button>}</div>
+      <p className="hint">{band ? 'Tap the name above to open another take.' : `${data.delay === null ? 'Tracks line up best after the sound delay check in Practice, Exercises. ' : ''}Use headphones, so the other tracks stay out of the new one.`}</p>
       {list.length > 0 && <h2>Mixes and takes</h2>}
       {list.map(t => <div className="card" key={t.id}>
         <input aria-label="Recording name" defaultValue={t.name} maxLength={60} onBlur={e => { const name = e.target.value.trim(); if (name && name !== t.name) void takes.put({ ...t, name }).then(refresh) }} />
@@ -192,18 +201,19 @@ export function Studio() {
           <button onClick={async () => { if (!(await saveFile(`${t.name.replace(/[^\p{L}\d _-]+/gu, '')}.${t.blob.type.includes('mp4') ? 'm4a' : t.blob.type.includes('wav') ? 'wav' : 'webm'}`, t.blob))) say('The file was not saved.') }}>Save file</button>
           <Delete what={t.name} onDelete={async () => { await takes.remove(t.id); if (url?.id === t.id) setUrl(null); void refresh() }} /></div>
       </div>)}
-      <div className="dock transport2">
-        <button className={state === 'record' ? 'play rec live' : 'play rec'} aria-label={state === 'record' ? 'Stop recording' : 'Record'} disabled={state === 'busy'} onClick={() => void record()}><i /></button>
+      <div className={band ? 'dock transport2 listen' : 'dock transport2'}>
+        {!band && <button className={state === 'record' ? 'play rec live' : 'play rec'} aria-label={state === 'record' ? 'Stop recording' : 'Record'} disabled={state === 'busy'} onClick={() => void record()}><i /></button>}
         <button className="round" aria-label="Play" disabled={!length || state !== 'idle'} onClick={play}><Icon d={PLAY} /></button>
         <button className="round" aria-label="Pause" disabled={state !== 'play' && state !== 'record'} onClick={pause}><Icon d="M8 6v12M16 6v12" /></button>
         <button className="round" aria-label="Back to start" disabled={state === 'record'} onClick={() => seek(0)}><Icon d="M12 6v12l-8-6zM20 6v12l-8-6z" /></button>
-        <button className="clickbtn" role="switch" aria-checked={click} onClick={() => setClick(!click)}><small>Click</small>{click ? 'On' : 'Off'}</button>
+        {!band && <button className="clickbtn" role="switch" aria-checked={click} onClick={() => setClick(!click)}><small>Click</small>{click ? 'On' : 'Off'}</button>}
       </div>
       {adding && <Sheet menu title="Add Track" onClose={() => setAdding(false)}>{KINDS.map(k => <button key={k.id} className="rowmain kind" onClick={() => { const t = make(k.id, p.tracks.filter(t => t.kind === k.id).length); edit(x => ({ ...x, tracks: [...x.tracks, t] })); setArm(t.id); setAdding(false) }}><strong><Icon d={k.icon} />{k.name}</strong></button>)}</Sheet>}
-      {menu && <Sheet menu title="Projects" onClose={() => setMenu(false)}>
-        <label className="field"><span>Name of this project</span><input value={p.name} maxLength={40} onChange={e => edit(x => ({ ...x, name: e.target.value }))} /></label>
-        <button className="big" onClick={() => { const n = { ...fresh(), name: `Project ${all.length + 1}` }; void open(n); setMenu(false) }}>New project</button>
-        {all.filter(x => x.id !== p.id).map(x => <div className="row" key={x.id}><button className="rowmain" onClick={() => { void open(x); setMenu(false) }}><strong>{x.name}</strong><span>{x.tracks.length} {x.tracks.length === 1 ? 'track' : 'tracks'}</span></button><Delete what={x.name} onDelete={() => { void projects.remove(x.id).then(() => projects.all().then(setAll)) }} /></div>)}
+      {menu && <Sheet menu title={band ? 'Band takes' : 'Projects'} onClose={() => setMenu(false)}>
+        <label className="field"><span>{band ? 'Name of this take' : 'Name of this project'}</span><input value={p.name} maxLength={40} onChange={e => edit(x => ({ ...x, name: e.target.value }))} /></label>
+        {band ? <Delete label="Delete this take" what={p.name} onDelete={() => void drop()} />
+          : <button className="big" onClick={() => { const n = { ...fresh(), name: `Project ${all.length + 1}` }; void open(n); setMenu(false) }}>New project</button>}
+        {all.filter(x => x.id !== p.id).map(x => <div className="row" key={x.id}><button className="rowmain" onClick={() => { void open(x); setMenu(false) }}><strong>{x.name}</strong><span>{x.tracks.length} {x.tracks.length === 1 ? 'track' : 'tracks'}</span></button><Delete what={x.name} onDelete={() => { void projects.remove(x.id).then(() => projects.all().then(l => setAll(l.filter(mine)))) }} /></div>)}
       </Sheet>}
     </section>
   )
