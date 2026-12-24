@@ -45,14 +45,30 @@ export async function pitchShift(chans: Float32Array[], rate: number, semitones:
   })
 }
 
-export function wav(chans: Float32Array[], rate: number): Blob {
-  const n = chans[0].length, k = chans.length
-  const buf = new ArrayBuffer(44 + n * k * 2), v = new DataView(buf)
+/** Brings a quiet take up to just under full level. Silence stays as it is, and noise is never raised more than 18 dB. */
+export function loud(x: Float32Array): Float32Array {
+  let peak = 0
+  for (const v of x) peak = Math.max(peak, Math.abs(v))
+  if (peak < 0.005) return x
+  const g = Math.min(8, 0.89 / peak)
+  return g <= 1 && peak <= 1 ? x : x.map(v => v * g)
+}
+
+/** A WAV file: 16-bit for playing songs, 24-bit for anything recorded. */
+export function wav(chans: Float32Array[], rate: number, bits: 16 | 24 = 16): Blob {
+  const n = chans[0].length, k = chans.length, size = bits / 8
+  const buf = new ArrayBuffer(44 + n * k * size), v = new DataView(buf)
   const str = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)))
-  str(0, 'RIFF'); v.setUint32(4, 36 + n * k * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true)
-  v.setUint16(20, 1, true); v.setUint16(22, k, true); v.setUint32(24, rate, true); v.setUint32(28, rate * k * 2, true)
-  v.setUint16(32, k * 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * k * 2, true)
-  const pcm = new Int16Array(buf, 44)
-  for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) pcm[i * k + c] = Math.max(-1, Math.min(1, chans[c][i])) * 32767
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * k * size, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true)
+  v.setUint16(20, 1, true); v.setUint16(22, k, true); v.setUint32(24, rate, true); v.setUint32(28, rate * k * size, true)
+  v.setUint16(32, k * size, true); v.setUint16(34, bits, true); str(36, 'data'); v.setUint32(40, n * k * size, true)
+  const at = (c: number, i: number) => Math.max(-1, Math.min(1, chans[c][i]))
+  if (bits === 16) {
+    const pcm = new Int16Array(buf, 44)
+    for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) pcm[i * k + c] = at(c, i) * 32767
+  } else {
+    const bytes = new Uint8Array(buf, 44)
+    for (let i = 0, o = 0; i < n; i++) for (let c = 0; c < k; c++, o += 3) { const s = Math.round(at(c, i) * 8388607); bytes[o] = s; bytes[o + 1] = s >> 8; bytes[o + 2] = s >> 16 }
+  }
   return new Blob([buf], { type: 'audio/wav' })
 }

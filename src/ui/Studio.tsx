@@ -3,7 +3,7 @@ import { audio, audioMode, capture, makeTicker, micProblem, openMic, playClick, 
 import { output } from '../lib/fx'
 import { KINDS, loudness, overdub, picture, stamp, type Kind, type Project, type Track } from '../lib/multi'
 import { projects, saveFile, takes, type Take } from '../lib/files'
-import { wav } from '../lib/shift'
+import { loud, wav } from '../lib/shift'
 import { newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
 import { Delete, Icon, PLAY, Seg, Sheet, clock, useFrame, useStore } from './kit'
@@ -114,9 +114,9 @@ export function Studio() {
     const t = live.current.p!.tracks.find(t => t.id === id), old = sound.current.get(id)
     if (!t) return
     const same = old && old.sampleRate === rate ? { start: t.start, x: old.getChannelData(0) } : null
-    const res = overdub(same, { start, x }, rate), b = audio().createBuffer(1, res.x.length, rate)
+    const res = overdub(same, { start, x: loud(x) }, rate), b = audio().createBuffer(1, res.x.length, rate)
     b.copyToChannel(res.x as Float32Array<ArrayBuffer>, 0); sound.current.set(id, b); setLoaded(n => n + 1)
-    track(id, { start: res.start, blob: wav([res.x], rate) }); setPos(start)
+    track(id, { start: res.start, blob: wav([res.x], rate, 24) }); setPos(start)
   }
   const record = async () => {
     if (state === 'record') return finish()
@@ -154,7 +154,7 @@ export function Studio() {
       m.gain.value = p.master; lim.threshold.value = -2; lim.ratio.value = 20; lim.attack.value = 0.002; m.connect(lim).connect(off.destination)
       for (const t of p.tracks) { const b = sound.current.get(t.id); if (!b) continue; const s = off.createBufferSource(), g = off.createGain(); s.buffer = b; g.gain.value = loudness(t, p.tracks); s.connect(g).connect(m); s.start(t.start) }
       const out = (await off.startRendering()).getChannelData(0)
-      await takes.put({ id: newId(), name: `${p.name} mix`, date: Date.now(), secs: length, blob: wav([out], rate) }); say('Mix saved below'); void refresh()
+      await takes.put({ id: newId(), name: `${p.name} mix`, date: Date.now(), secs: length, blob: wav([loud(out)], rate, 24) }); say('Mix saved below'); void refresh()
     } catch { setError('The mix could not be saved. The device may be out of space.') }
     if (alive.current) setState('idle')
   }

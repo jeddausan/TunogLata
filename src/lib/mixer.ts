@@ -3,8 +3,8 @@ import { newId } from './store'
 import type { Project } from './multi'
 
 export const PART = 200_000
-/** 10 minutes of one-channel 48 kHz sound. */
-export const MAX_PARTS = 400
+/** 10 minutes of one-channel 24-bit sound, even from a 96 kHz interface. */
+export const MAX_PARTS = 900
 export const LIMIT_SECS = 600
 
 export interface Part { t: 'part'; id: string; i: number; n: number; data: Uint8Array }
