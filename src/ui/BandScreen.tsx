@@ -59,8 +59,8 @@ export function BandScreen() {
       <div className="col">
       {!band.role && <Connect first />}
       {band.role === 'lead' && <Recording />}
-      <div className="card">
-        <strong>{one.you ? 'Your sound' : `${one.name}’s sound`}</strong>
+      <div className="block">
+        <h2>{one.you ? 'Your sound' : `${one.name}’s sound`}</h2>
         {one.locked ? <p className="hint">{one.locked}</p> : <>
           <Pick label="Preset" value={FX_PRESETS[one.fx.preset] ? one.fx.preset : 'Custom'} onChange={v => { if (FX_PRESETS[v]) change(one, { fx: { on: true, preset: v, ...FX_PRESETS[v] } }) }}>
             {!FX_PRESETS[one.fx.preset] && <option value="Custom">Custom</option>}
@@ -77,7 +77,11 @@ export function BandScreen() {
         </>}
       </div>
       {band.role && <Connect />}
-      <p className="hint">Peak meters move while a member has “Hear my instrument” on, or is being recorded. Each strip changes what that member hears on their own device. Sound isn’t sent between devices, and recordings are saved without these settings.{canPickOutput() ? '' : ' This browser picks the output in the device’s own settings.'}</p>
+      <details className="help">
+        <summary>What the mixer does</summary>
+        <p className="hint">Each strip changes what that member hears on their own device. Sound isn’t sent between devices, and recordings are saved without these settings.</p>
+        <p className="hint">Peak meters move while a member has “Hear my instrument” on, or is being recorded.{canPickOutput() ? '' : ' This browser picks the output in the device’s own settings.'}</p>
+      </details>
       </div>
     </section>
   )
@@ -169,7 +173,7 @@ function Recording() {
   const list = Object.values(band.players)
   const out = list.filter(p => !p.record).map(p => p.name || 'A member')
   return (
-    <div className="card">
+    <div className="block">
       {band.waiting !== null
         ? <><p role="status">Getting the tracks from {band.waiting || 'the others'}…</p><button onClick={band.saveNow}>Save what has arrived</button></>
         : <button className={band.recording ? 'big live' : 'big'} onClick={band.record}>{band.recording ? 'Stop recording' : 'Record everyone'}</button>}
@@ -186,7 +190,7 @@ function Connect({ first }: { first?: boolean }) {
   const [typed, setTyped] = useState('')
   const { data, set } = useStore()
   return (
-    <div className={first ? 'card first' : 'card'}>
+    <div className={first ? 'block first' : 'block'}>
       <label className="field"><span>Your name in the band</span><input value={data.player} maxLength={30} placeholder="Ana" onChange={e => set({ player: e.target.value })} /></label>
       {!band.role ? <>
         <p>Connect other devices to share the click, the song on screen, sound settings and recording.</p>
