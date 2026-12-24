@@ -1,14 +1,14 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppData } from '../lib/store'
 
-export interface Store { data: AppData; set: (change: Partial<AppData> | ((d: AppData) => Partial<AppData>)) => void; say: (msg: string) => void; go: (page: string) => void }
+export interface Store { data: AppData; set: (change: Partial<AppData> | ((d: AppData) => Partial<AppData>)) => void; say: (msg: string) => void; go: (page: string, open?: string) => void; /** Something the last `go` asked the screen to open. */ open: string }
 export const StoreContext = createContext<Store>(null!)
 export const useStore = () => useContext(StoreContext)
 
-export function Seg<T extends string | number>({ label, options, value, start, onChange }: { label: string; start?: boolean; options: { id: T; name: string }[]; value: T; onChange: (v: T) => void }) {
+export function Seg<T extends string | number>({ label, options, value, start, onChange }: { label: string; start?: boolean; options: { id: T; name: string; icon?: ReactNode }[]; value: T; onChange: (v: T) => void }) {
   return (
     <div className={start ? 'seg new' : 'seg'} role="radiogroup" aria-label={label}>
-      {options.map(o => <button key={o.id} role="radio" aria-checked={o.id === value} onClick={() => onChange(o.id)}>{o.name}</button>)}
+      {options.map(o => <button key={o.id} role="radio" aria-checked={o.id === value} aria-label={o.icon ? o.name : undefined} onClick={() => onChange(o.id)}>{o.icon ?? o.name}</button>)}
     </div>
   )
 }
@@ -110,3 +110,41 @@ export function useFrame(active: boolean, fn: () => void) {
 }
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+/** Progress ring; `value` runs from 0 to 1. */
+export function Ring({ value, size, dot, children }: { value: number; size: number; dot?: boolean; children: ReactNode }) {
+  const c = size / 2, v = Math.min(1, Math.max(0, value))
+  return (
+    <div className="ring" style={{ width: size }}>
+      <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true"><defs><linearGradient id={`ring${size}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--ring)" /><stop offset="1" stopColor={dot ? 'var(--ring)' : 'var(--good)'} /></linearGradient></defs><circle cx={c} cy={c} r={c - 6} /><circle className="fill" stroke={`url(#ring${size})`} cx={c} cy={c} r={c - 6} pathLength={100} strokeDasharray="100 200" strokeDashoffset={100 - v * 100} style={v < 0.01 ? { opacity: 0 } : undefined} />{dot && <circle className="tip" cx={c + (c - 6) * Math.cos(v * 2 * Math.PI)} cy={c + (c - 6) * Math.sin(v * 2 * Math.PI)} r="8" />}</svg>
+      <div>{children}</div>
+    </div>
+  )
+}
+
+export function Icon({ d }: { d: string }) { return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg> }
+export const PLAY = 'M8 5.500v13l10.500-6.500z', STOP = 'M7 7h10v10H7z'
+
+export function Slider({ label, value, min = 0, max = 100, step = 1, unit = '', disabled, onChange }: { label: string; value: number; min?: number; max?: number; step?: number; unit?: string; disabled?: boolean; onChange: (v: number) => void }) {
+  return <label className="slide"><span>{label}<b>{value}{unit}</b></span><input type="range" aria-label={label} aria-valuetext={`${value}${unit}`} min={min} max={max} step={step} value={value} disabled={disabled} style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties} onChange={e => onChange(Number(e.target.value))} /></label>
+}
+
+/** Dial you turn by dragging up and down, or with the arrow keys. */
+export function Knob({ label, value, min, max, step = 1, show, onChange }: { label: string; value: number; min: number; max: number; step?: number; show: string; onChange: (v: number) => void }) {
+  const from = useRef<{ y: number; v: number } | null>(null)
+  const f = (value - min) / (max - min), to = (v: number) => onChange(Number(Math.min(max, Math.max(min, Math.round(v / step) * step)).toFixed(2)))
+  const at = (a: number, r: number) => `${32 + r * Math.sin(a)} ${32 - r * Math.cos(a)}`, A = -2.36, a = A + f * 4.72
+  return (
+    <div className="knob" role="slider" tabIndex={0} aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={show}
+      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); from.current = { y: e.clientY, v: value } }}
+      onPointerMove={e => { if (from.current) to(from.current.v + ((from.current.y - e.clientY) / 140) * (max - min)) }}
+      onPointerUp={() => { from.current = null }} onPointerCancel={() => { from.current = null }}
+      onKeyDown={e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); to(value + d * step * 2) } }}>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path className="rail" d={`M${at(A, 27)} A27 27 0 1 1 ${at(-A, 27)}`} />
+        {f > 0.01 && <path className="fill" d={`M${at(A, 27)} A27 27 0 ${f * 4.72 > Math.PI ? 1 : 0} 1 ${at(a, 27)}`} />}
+        <circle cx="32" cy="32" r="19" /><path className="hand" d={`M${at(a, 8)} L${at(a, 16)}`} />
+      </svg>
+    </div>
+  )
+}

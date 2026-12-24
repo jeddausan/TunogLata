@@ -1,9 +1,9 @@
 /** Drum and bass styles. Steps are sixteenth notes; bass notes are semitones above the chord root. */
 export type Row = 'kick' | 'snare' | 'hat' | 'open' | 'clap'
 export const ROWS: { id: Row; name: string }[] = [
-  { id: 'kick', name: 'Kick' }, { id: 'snare', name: 'Snare' }, { id: 'hat', name: 'Hi-hat' }, { id: 'open', name: 'Open hat' }, { id: 'clap', name: 'Clap' },
+  { id: 'kick', name: 'Kick' }, { id: 'snare', name: 'Snare' }, { id: 'hat', name: 'Hi-hat' }, { id: 'open', name: 'Open hat' }, { id: 'clap', name: 'Perc / Clap' },
 ]
-export interface Groove { drums: Record<Row, boolean[]>; bass: (number | null)[]; swing: 0 | 8 | 16; slap: boolean }
+export interface Groove { drums: Record<Row, boolean[]>; bass: (number | null)[]; swing: 0 | 8 | 16; slap: boolean; steps: 16 | 32; /** How much swing, 0 to 1. */ amount: number }
 export interface Style { id: string; name: string; bpm: number; groove: Groove; keys: number[] }
 
 const row = (s: string) => Array.from({ length: 16 }, (_, i) => s[i] === 'x')
@@ -12,7 +12,7 @@ const line = (s: string): (number | null)[] => {
   return Array.from({ length: 16 }, (_, i) => (!w[i] || w[i] === '.' ? null : Number(w[i])))
 }
 const g = (kick: string, snare: string, hat: string, open: string, clap: string, bass: string, swing: 0 | 8 | 16 = 0, slap = false): Groove =>
-  ({ drums: { kick: row(kick), snare: row(snare), hat: row(hat), open: row(open), clap: row(clap) }, bass: line(bass), swing, slap })
+  ({ drums: { kick: row(kick), snare: row(snare), hat: row(hat), open: row(open), clap: row(clap) }, bass: line(bass), swing, slap, steps: 16, amount: swing ? 1 : 0 })
 
 export const STYLES: Style[] = [
   { id: 'rock', name: 'Rock', bpm: 110, keys: [0], groove: g('x-----x-x-------', '----x-------x---', 'x-x-x-x-x-x-x-x-', '', '', '0 . 0 . 0 . 0 . 0 . 0 . 0 . 0 .') },
@@ -29,12 +29,12 @@ export const STYLES: Style[] = [
 export const emptyGroove = (): Groove => g('', '', '', '', '', '')
 
 /** Seconds a step starts after the bar line, with swing delaying the off-beats. */
-export function stepTime(step: number, bpm: number, swing: 0 | 8 | 16) {
+export function stepTime(step: number, bpm: number, swing: 0 | 8 | 16, amount = 1) {
   const s = 15 / bpm
   let t = step * s
-  if (swing === 8 && step % 4 === 2) t += (2 / 3) * s
-  if (swing === 8 && step % 4 === 3) t += (1 / 3) * s
-  if (swing === 16 && step % 2 === 1) t += s / 3
+  if (swing === 8 && step % 4 === 2) t += (2 / 3) * s * amount
+  if (swing === 8 && step % 4 === 3) t += (1 / 3) * s * amount
+  if (swing === 16 && step % 2 === 1) t += (s / 3) * amount
   return t
 }
 

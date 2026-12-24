@@ -1,12 +1,24 @@
 export type Level = 0 | 1 | 2 // off, normal, accent
-export type SubId = 'none' | 'eighths' | 'triplets' | 'sixteenths' | 'swing'
+export type SubId = 'none' | 'eighths' | 'triplets' | 'sixteenths'
 
 export const SUBDIVISIONS: { id: SubId; name: string; offsets: number[] }[] = [
   { id: 'none', name: 'Off', offsets: [0] },
   { id: 'eighths', name: '2', offsets: [0, 1 / 2] },
   { id: 'triplets', name: '3', offsets: [0, 1 / 3, 2 / 3] },
   { id: 'sixteenths', name: '4', offsets: [0, 1 / 4, 1 / 2, 3 / 4] },
-  { id: 'swing', name: 'Swing', offsets: [0, 2 / 3] },
+]
+
+/** Places of the clicks inside a beat. Swing (0 to 1) delays the off-beats, up to a full triplet feel. */
+export function clickOffsets(sub: SubId, swing: number) {
+  const o = SUBDIVISIONS.find(s => s.id === sub)!.offsets
+  if (sub === 'eighths') return [0, 1 / 2 + swing / 6]
+  if (sub === 'sixteenths') return [0, 1 / 4 + swing / 12, 1 / 2, 3 / 4 + swing / 12]
+  return o
+}
+
+export type SoundId = 'click' | 'wood' | 'cowbell' | 'digital'
+export const SOUNDS: { id: SoundId; name: string }[] = [
+  { id: 'click', name: 'Classic Click' }, { id: 'wood', name: 'Woodblock' }, { id: 'cowbell', name: 'Cowbell' }, { id: 'digital', name: 'Digital' },
 ]
 
 export const METERS: { name: string; beats: Level[] }[] = [
@@ -29,13 +41,15 @@ export interface MetroConfig {
   meter: string
   beats: Level[]
   sub: SubId
+  swing: number
+  sound: SoundId
   volume: number
   trainer: { on: boolean; step: number; everyBars: number; target: number }
   silent: { on: boolean; play: number; mute: number }
 }
 
 export const DEFAULT_METRO: MetroConfig = {
-  bpm: 90, meter: '4/4', beats: [2, 1, 1, 1], sub: 'none', volume: 0.8,
+  bpm: 90, meter: '4/4', beats: [2, 1, 1, 1], sub: 'none', swing: 0, sound: 'click', volume: 0.8,
   trainer: { on: false, step: 5, everyBars: 4, target: 130 },
   silent: { on: false, play: 3, mute: 1 },
 }
@@ -69,7 +83,7 @@ export class Sequencer {
       }
       const len = 60 / c.bpm
       const silent = isSilentBar(this.bar, c.silent)
-      SUBDIVISIONS.find(s => s.id === c.sub)!.offsets.forEach((o, sub) =>
+      clickOffsets(c.sub, c.swing).forEach((o, sub) =>
         out.push({ time: this.next + o * len, bar: this.bar, beat: this.beat, sub, level: c.beats[this.beat], silent, bpm: c.bpm }))
       this.next += len
       this.beat++

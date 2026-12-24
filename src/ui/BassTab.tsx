@@ -127,7 +127,7 @@ export function BassTab() {
     setTimeout(() => { if (sound.current === out) stop() }, (last.end - first + 0.4) * 1000)
   }
   const keep = () => {
-    set(d => ({ songs: [...d.songs, { id: newId(), title: `Bassline, ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`, artist: '', bpm: layout === 'order' ? 0 : bpm, shift: 0, body: rows!.out.join('\n\n') }] }))
+    set(d => ({ songs: [...d.songs, { id: newId(), title: `Bassline, ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`, artist: '', bpm: layout === 'order' ? 0 : bpm, shift: 0, key: '', body: rows!.out.join('\n\n') }] }))
     say('Added to your songbook')
   }
 

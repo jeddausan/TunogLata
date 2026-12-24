@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TUNINGS, midiToFreq, readPitch, noteName, octave } from '../src/lib/music'
 import { Smoother, detectPitch } from '../src/lib/pitch'
-import { DEFAULT_METRO, Sequencer, TapTempo, trainedBpm, type MetroConfig } from '../src/lib/rhythm'
+import { DEFAULT_METRO, Sequencer, clickOffsets, TapTempo, trainedBpm, type MetroConfig } from '../src/lib/rhythm'
 import { DEFAULTS, clean, parseBackup } from '../src/lib/store'
 
 const N = 8192
@@ -77,6 +77,11 @@ describe('metronome', () => {
     const k = run({ trainer: { on: true, step: 10, everyBars: 2, target: 135 } }, 30).filter(x => x.beat === 0)
     expect(k.slice(0, 7).map(x => x.bpm)).toEqual([120, 120, 130, 130, 135, 135, 135])
     expect(trainedBpm(100, { on: true, step: 7, everyBars: 1, target: 95 })).toBe(95)
+  })
+  it('swings the off-beats', () => {
+    expect(clickOffsets('eighths', 0)).toEqual([0, 0.5]); expect(clickOffsets('eighths', 1)[1]).toBeCloseTo(2 / 3)
+    expect(clickOffsets('sixteenths', 1)[1]).toBeCloseTo(1 / 3); expect(clickOffsets('triplets', 1)[1]).toBeCloseTo(1 / 3)
+    expect(clean({ metro: { ...DEFAULT_METRO, sub: 'swing' } }).metro).toMatchObject({ sub: 'eighths', swing: 1 })
   })
   it('silences the right bars', () => {
     expect(run({ silent: { on: true, play: 2, mute: 1 } }, 12).filter(x => x.beat === 0).map(x => x.silent)).toEqual([false, false, true, false, false, true])

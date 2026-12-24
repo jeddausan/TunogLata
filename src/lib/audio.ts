@@ -1,4 +1,4 @@
-import { Sequencer, type Click, type MetroConfig } from './rhythm'
+import { Sequencer, type Click, type MetroConfig, type SoundId } from './rhythm'
 
 let ctx: AudioContext | null = null
 
@@ -50,7 +50,7 @@ export function startTone(freq: number): () => void {
 
 // ---- Microphone ----
 
-export interface Mic { analyser: AnalyserNode; rate: number; stream: MediaStream; close: () => void }
+export interface Mic { gain: GainNode; analyser: AnalyserNode; rate: number; stream: MediaStream; close: () => void }
 
 export function micProblem(e: unknown): string {
   const n = (e as DOMException)?.name
@@ -72,9 +72,10 @@ export async function openMic(): Promise<Mic> {
   const src = c.createMediaStreamSource(stream)
   const analyser = c.createAnalyser()
   analyser.fftSize = 16384
-  src.connect(analyser)
+  const gain = c.createGain()
+  src.connect(gain).connect(analyser)
   return {
-    analyser, rate: c.sampleRate, stream,
+    gain, analyser, rate: c.sampleRate, stream,
     close: () => { stream.getTracks().forEach(t => t.stop()); src.disconnect(); audioMode('playback') },
   }
 }
@@ -142,20 +143,24 @@ export function makeTicker(fn: () => void): () => void {
   }
 }
 
-function playClick(c: AudioContext, out: AudioNode, k: Click) {
+/** One click of the chosen sound. Accents are higher and louder; clicks inside the beat are softer. */
+export function playClick(c: AudioContext, out: AudioNode, k: Pick<Click, 'time' | 'level' | 'sub' | 'silent'>, sound: SoundId) {
   if (k.silent || k.level === 0) return
-  const main = k.sub === 0
-  const osc = c.createOscillator()
-  const g = c.createGain()
-  osc.type = main ? 'triangle' : 'sine'
-  osc.frequency.value = main ? (k.level === 2 ? 1760 : 1175) : 880
-  const peak = main ? (k.level === 2 ? 1 : 0.65) : 0.25
-  g.gain.setValueAtTime(0, k.time)
-  g.gain.linearRampToValueAtTime(peak, k.time + 0.001)
-  g.gain.exponentialRampToValueAtTime(0.0005, k.time + 0.06)
-  osc.connect(g).connect(out)
-  osc.start(k.time)
-  osc.stop(k.time + 0.07)
+  const main = k.sub === 0, accent = main && k.level === 2
+  const peak = main ? (accent ? 1 : 0.65) : 0.25
+  const tone = (type: OscillatorType, freq: number, len: number, vol: number) => {
+    const osc = c.createOscillator(), g = c.createGain()
+    osc.type = type; osc.frequency.value = freq
+    g.gain.setValueAtTime(0, k.time)
+    g.gain.linearRampToValueAtTime(peak * vol, k.time + 0.001)
+    g.gain.exponentialRampToValueAtTime(0.0005, k.time + len)
+    osc.connect(g).connect(out); osc.start(k.time); osc.stop(k.time + len + 0.01)
+  }
+  const up = accent ? 1.5 : main ? 1 : 0.75
+  if (sound === 'wood') { tone('sine', 900 * up, 0.05, 1); tone('sine', 2250 * up, 0.02, 0.5) }
+  else if (sound === 'cowbell') { tone('square', 562 * (accent ? 1.12 : 1), 0.16, 0.3); tone('square', 845 * (accent ? 1.12 : 1), 0.16, 0.3) }
+  else if (sound === 'digital') tone('square', accent ? 2000 : 1000, 0.035, 0.4)
+  else tone(main ? 'triangle' : 'sine', main ? (accent ? 1760 : 1175) : 880, 0.06, 1)
 }
 
 export function startMetronome(get: () => MetroConfig, setBpm: (n: number) => void) {
@@ -175,7 +180,7 @@ export function startMetronome(get: () => MetroConfig, setBpm: (n: number) => vo
     // After an interruption such as a phone call, carry on from now instead of rushing to catch up.
     if (seq.next < now - 0.05) seq.next = now + 0.1
     out.gain.setTargetAtTime(get().volume, now, 0.01)
-    for (const k of seq.advance(now + LOOKAHEAD)) { playClick(c, out, k); queue.push(k) }
+    for (const k of seq.advance(now + LOOKAHEAD)) { playClick(c, out, k, get().sound); queue.push(k) }
   }
   const stopTicker = makeTicker(tick)
   tick()
@@ -219,6 +224,8 @@ export function startSteps(bpm: () => number, play: (bar: number, step: number, 
   return {
     at() { const t = c.currentTime - (c.outputLatency || 0); while (queue.length && queue[0].t <= t) cur = queue.shift()!; return cur },
     tempo: () => tempo,
+    /** The sixteenth nearest to what is heard this moment, counted from the start. */
+    nearest() { return Math.round(bar * 16 + (c.currentTime - (c.outputLatency || 0) - start) / (15 / tempo)) },
     stop() { stop(); queue = [] },
   }
 }

@@ -8,20 +8,26 @@ import { Tuner } from './ui/Tuner'
 import { Metronome } from './ui/Metronome'
 import { Detector } from './ui/Detector'
 import { BassTab } from './ui/BassTab'
+import { Home } from './ui/Home'
 import { Fretboard } from './ui/Fretboard'
 import { Groove } from './ui/Groove'
 import { Backing } from './ui/Backing'
 import { PlayAlong } from './ui/PlayAlong'
 import { Songbook } from './ui/Songbook'
-import { Recorder } from './ui/Recorder'
+import { Studio } from './ui/Studio'
+import { Effects } from './ui/Effects'
+import { setFx } from './lib/fx'
+import { pluck } from './lib/synth'
 import { Exercises, Games, Today } from './ui/Practice'
 import { Settings } from './ui/Settings'
 
-const NAV: { id: string; name: string; icon: string; subs?: { id: string; name: string }[] }[] = [
+const NAV: { id: string; name: string; icon: string; hidden?: boolean; subs?: { id: string; name: string }[] }[] = [
+  { id: 'home', name: 'Home', icon: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' },
   { id: 'tuner', name: 'Tuner', icon: 'M8 3v7a4 4 0 0 0 8 0V3M12 14v7' },
   { id: 'metronome', name: 'Metronome', icon: 'M9 3h6l4 18H5L9 3zM12 15l6-9M6.5 15h11' },
-  { id: 'chords', name: 'Detect', icon: 'M5 4v16M12 4v16M19 4v16M3 4h18M3 12h18M3 20h18', subs: [{ id: 'live', name: 'Key and chords' }, { id: 'tab', name: 'Bassline to tab' }] },
-  { id: 'jam', name: 'Jam', icon: 'M4 9c0-2 3.600-3.500 8-3.500S20 7 20 9s-3.600 3.500-8 3.500S4 11 4 9zM4 9v7c0 2 3.600 3.500 8 3.500s8-1.500 8-3.500V9', subs: [{ id: 'fretboard', name: 'Fretboard' }, { id: 'groove', name: 'Groove' }, { id: 'backing', name: 'Backing' }] },
+  { id: 'chords', name: 'Detect', hidden: true, icon: 'M5 4v16M12 4v16M19 4v16M3 4h18M3 12h18M3 20h18', subs: [{ id: 'live', name: 'Key and chords' }, { id: 'tab', name: 'Bassline to tab' }] },
+  { id: 'fx', name: 'Effects', hidden: true, icon: '' },
+  { id: 'jam', name: 'Jam', icon: 'M4 9c0-2 3.600-3.500 8-3.500S20 7 20 9s-3.600 3.500-8 3.500S4 11 4 9zM4 9v7c0 2 3.600 3.500 8 3.500s8-1.500 8-3.500V9', subs: [{ id: 'fretboard', name: 'Chords' }, { id: 'groove', name: 'Sequencer' }, { id: 'backing', name: 'Backing' }] },
   { id: 'songs', name: 'Songs', icon: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', subs: [{ id: 'play', name: 'Play along' }, { id: 'book', name: 'Songbook' }, { id: 'record', name: 'Recorder' }] },
   { id: 'practice', name: 'Practice', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 3', subs: [{ id: 'today', name: 'Today' }, { id: 'exercises', name: 'Exercises' }, { id: 'games', name: 'Games' }] },
 ]
@@ -33,9 +39,10 @@ export function App() {
   useEffect(() => { const t = setTimeout(() => save(data), 200); return () => clearTimeout(t) }, [data])
   useEffect(() => { const now = () => save(ref.current); addEventListener('pagehide', now); return () => removeEventListener('pagehide', now) }, [])
 
-  const [page, setPage] = useState(() => { try { const p = localStorage.getItem('tunoglata.page'); return NAV.some(n => n.id === p) ? p! : 'tuner' } catch { return 'tuner' } })
+  const [page, setPage] = useState('home')
+  const [open, setOpen] = useState('')
   const [subs, setSubs] = useState<Record<string, string>>({ chords: 'live', jam: 'fretboard', songs: 'play', practice: 'today' })
-  const go = useCallback((p: string) => { const [a, b] = p.split('/'); setPage(a); try { localStorage.setItem('tunoglata.page', a) } catch { /* fine without */ } if (b) setSubs(s => ({ ...s, [a]: b })); scrollTo(0, 0) }, [])
+  const go = useCallback((p: string, what = '') => { const [a, b] = p.split('/'); setPage(a); setOpen(what); if (b) setSubs(s => ({ ...s, [a]: b })); scrollTo(0, 0) }, [])
   const [settings, setSettings] = useState(false)
   const [msg, setMsg] = useState('')
   const say = useCallback((m: string) => setMsg(m), [])
@@ -59,37 +66,60 @@ export function App() {
   }
   useWakeLock(ticking)
 
-  // Practice timer: real elapsed time, saved to the day it started.
-  const begun = useRef(0)
+  useEffect(() => setFx(data.fx, data.metro.bpm), [data.fx, data.metro.bpm])
+
+  // Practice session: real elapsed time, saved to the day it started and to the routine item in progress.
+  const begun = useRef(0), item = useRef<string | null>(null)
   const [timing, setTiming] = useState(false)
   const [secs, setSecs] = useState(0)
+  const saved = (d: AppData, day = dayKey()) => (d.routineDay.day === day ? d.routineDay.secs : {})
   const logTime = useCallback(() => {
     if (!begun.current) return
-    const day = dayKey(new Date(begun.current)), min = (Date.now() - begun.current) / 60000
+    const day = dayKey(new Date(begun.current)), s = (Date.now() - begun.current) / 1000, id = item.current
     begun.current = 0
-    if (min > 0.1) set(d => ({ log: { ...d.log, [day]: (d.log[day] ?? 0) + min } }))
+    if (s > 2) set(d => ({ log: { ...d.log, [day]: (d.log[day] ?? 0) + s / 60 }, ...(id ? { routineDay: { day, secs: { ...saved(d, day), [id]: (saved(d, day)[id] ?? 0) + s } } } : {}) }))
   }, [set])
+  const switchTo = (id: string | null) => { logTime(); item.current = id; begun.current = Date.now(); setSecs(0) }
+  const left = (skip?: string) => ref.current.routine.find(r => r.id !== skip && (saved(ref.current)[r.id] ?? 0) < r.min * 60)?.id ?? null
   useEffect(() => {
     if (!timing) return
-    const id = setInterval(() => setSecs((Date.now() - begun.current) / 1000), 500)
-    const leave = () => { logTime(); save(ref.current); begun.current = Date.now(); setSecs(0) }
+    const id = setInterval(() => {
+      const s = (Date.now() - begun.current) / 1000, r = ref.current.routine.find(x => x.id === item.current)
+      setSecs(s)
+      if (r && (saved(ref.current)[r.id] ?? 0) + s >= r.min * 60) {
+        // This part is done: a short sound, then on to the next one.
+        const next = left(r.id)
+        switchTo(next)
+        try { pluck(64, 0.3); setTimeout(() => pluck(71, 0.6), 180) } catch { /* sound is off */ }
+        setMsg(next ? `Next: ${ref.current.routine.find(x => x.id === next)!.name}` : 'Routine complete')
+      }
+    }, 500)
+    const leave = () => { switchTo(item.current); save(ref.current) }
     addEventListener('pagehide', leave)
     return () => { clearInterval(id); removeEventListener('pagehide', leave) }
   }, [timing, logTime])
-  const timer = { on: timing, secs, toggle: () => { if (timing) logTime(); else begun.current = Date.now(); setSecs(0); setTiming(!timing) } }
+  const timer = {
+    on: timing, secs, item: timing ? item.current : null,
+    spent: (id: string) => (saved(data)[id] ?? 0) + (timing && item.current === id ? secs : 0),
+    toggle: () => { if (timing) { logTime(); setSecs(0); setTiming(false) } else { switchTo(left()); setTiming(true) } },
+    start: (id: string) => { if (timing && item.current === id) { logTime(); setSecs(0); setTiming(false) } else { switchTo(id); setTiming(true) } },
+  }
 
   const [install, setInstall] = useState<any>(null)
   useEffect(() => { const f = (e: Event) => { e.preventDefault(); setInstall(e) }; const done = () => setInstall(null); addEventListener('beforeinstallprompt', f); addEventListener('appinstalled', done); return () => { removeEventListener('beforeinstallprompt', f); removeEventListener('appinstalled', done) } }, [])
 
+  const ctl = { playing: ticking, toggle, now: () => engine.current?.now() ?? null }
   const here = NAV.find(n => n.id === page)!
   const sub = here.subs ? subs[page] : ''
   return (
-    <StoreContext.Provider value={{ data, set, say, go }}>
-      <header className="top"><img className="logo" src="./mark.png" alt="" /><h1>Tunog<span>Lata</span></h1>{ticking && page !== 'metronome' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></svg></button></header>
+    <StoreContext.Provider value={{ data, set, say, go, open }}>
+      <header className="top"><img className="logo" src="./mark.png" alt="" /><h1>Tunog<span>Lata</span></h1>{ticking && page !== 'metronome' && page !== 'home' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round" aria-label="Effects and EQ" aria-pressed={page === 'fx'} onClick={() => go('fx')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" /></svg></button><button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></svg></button></header>
       <main>
         {here.subs && <div className="subnav"><Seg label={here.name} value={sub} options={here.subs} onChange={s => go(`${page}/${s}`)} /></div>}
+        {page === 'home' && <Home metro={ctl} timer={timer} />}
+        {page === 'fx' && <Effects />}
         {page === 'tuner' && <Tuner />}
-        {page === 'metronome' && <Metronome ctl={{ playing: ticking, toggle, now: () => engine.current?.now() ?? null }} />}
+        {page === 'metronome' && <Metronome ctl={ctl} />}
         {sub === 'live' && <Detector />}
         {sub === 'tab' && <BassTab />}
         {sub === 'fretboard' && <Fretboard />}
@@ -97,12 +127,12 @@ export function App() {
         {sub === 'backing' && <Backing />}
         {sub === 'play' && <PlayAlong />}
         {sub === 'book' && <Songbook />}
-        {sub === 'record' && <Recorder />}
+        {sub === 'record' && <Studio />}
         {sub === 'today' && <Today timer={timer} />}
         {sub === 'exercises' && <Exercises />}
         {sub === 'games' && <Games />}
       </main>
-      <nav aria-label="Tools">{NAV.map(n => <button key={n.id} aria-current={n.id === page ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}</nav>
+      <nav aria-label="Tools">{NAV.filter(n => !n.hidden).map(n => <button key={n.id} aria-current={n.id === (here.hidden ? 'home' : page) ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}</nav>
       {settings && <Settings onClose={() => setSettings(false)} install={install ? () => { void install.prompt(); setInstall(null) } : null} />}
       {msg && <div className="toast" role="status">{msg}</div>}
     </StoreContext.Provider>

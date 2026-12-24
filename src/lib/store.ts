@@ -1,15 +1,27 @@
-import { DEFAULT_METRO, METERS, SUBDIVISIONS, clampBpm, type Level, type MetroConfig } from './rhythm'
+import { SCALES, ARPEGGIOS } from './theory'
+import { DEFAULT_METRO, METERS, SOUNDS, SUBDIVISIONS, clampBpm, type Level, type MetroConfig } from './rhythm'
 import type { Tuning } from './music'
 import { ROWS, STYLES, type Groove } from './styles'
 import { saveFile } from './files'
+import { BANDS, DEFAULT_FX, NOTE_LENGTHS, type Fx } from './fx'
 
 export interface Preset { id: string; name: string; config: MetroConfig }
 export interface SavedGroove { id: string; name: string; bpm: number; root: number; data: Groove }
 export interface BackingSetup { text: string; style: string; bpm: number; bass: boolean; drums: boolean; keys: boolean }
 export interface SavedBacking { id: string; name: string; setup: BackingSetup }
-export interface Song { id: string; title: string; artist: string; bpm: number; body: string; shift: number }
+export interface Song { id: string; title: string; artist: string; bpm: number; body: string; shift: number; key: string }
 export interface Setlist { id: string; name: string; songs: string[] }
+export interface RoutineItem { id: string; name: string; min: number }
 export interface AppData {
+  fx: Fx
+  fxPresets: { id: string; name: string; fx: Fx }[]
+  routine: RoutineItem[]
+  /** Seconds spent on each routine item on one day. */
+  routineDay: { day: string; secs: Record<string, number> }
+  /** Fastest exercise tempo of each day. */
+  tempos: Record<string, number>
+  /** Progression builder: chord numbers of the key, 0 to 6. */
+  prog: number[]
   version: 1
   a4: number
   tuningId: string
@@ -17,6 +29,8 @@ export interface AppData {
   metro: MetroConfig
   presets: Preset[]
   lefty: boolean
+  micGain: number
+  fret: { root: number; shape: string }
   groove: { bpm: number; root: number; data: Groove }
   grooves: SavedGroove[]
   backing: BackingSetup
@@ -32,8 +46,10 @@ export interface AppData {
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
 const KEY = 'tunoglata.v1'
-export const DEFAULTS: AppData = { version: 1, a4: 440, tuningId: 'bass4', customTunings: [], metro: DEFAULT_METRO, presets: [],
-  lefty: false,
+export const DEFAULTS: AppData = {
+  fx: DEFAULT_FX, fxPresets: [], routineDay: { day: '', secs: {} }, tempos: {}, prog: [0, 5, 1, 4],
+  routine: [{ id: 'warm', name: 'Finger Warmups', min: 5 }, { id: 'scale', name: 'Scale Drills', min: 10 }, { id: 'improv', name: 'Improvisation', min: 15 }, { id: 'song', name: 'Song Practice', min: 15 }], version: 1, a4: 440, tuningId: 'bass4', customTunings: [], metro: DEFAULT_METRO, presets: [],
+  lefty: false, micGain: 1, fret: { root: 4, shape: 'minpent' },
   groove: { bpm: STYLES[2].bpm, root: 4, data: STYLES[2].groove }, grooves: [],
   backing: { text: '| Am | F | C | G |', style: 'pop', bpm: 100, bass: false, drums: true, keys: true }, backings: [],
   songs: [], setlists: [], goal: 20, log: {}, best: {}, delay: null,
@@ -53,7 +69,10 @@ function cleanMetro(m: any): MetroConfig {
     bpm: clampBpm(num(m.bpm, 20, 300, d.bpm)),
     meter: METERS.find(x => x.name === m.meter && x.beats.length === beats.length)?.name ?? 'custom',
     beats,
-    sub: SUBDIVISIONS.find(s => s.id === m.sub)?.id ?? 'none',
+    // Older versions had swing as its own kind of click.
+    sub: m.sub === 'swing' ? 'eighths' : SUBDIVISIONS.find(s => s.id === m.sub)?.id ?? 'none',
+    swing: m.sub === 'swing' ? 1 : typeof m.swing === 'number' && m.swing >= 0 && m.swing <= 1 ? m.swing : 0,
+    sound: SOUNDS.find(s => s.id === m.sound)?.id ?? 'click',
     volume: typeof m.volume === 'number' && m.volume >= 0 && m.volume <= 1 ? m.volume : d.volume,
     trainer: { on: m.trainer?.on === true, step: num(m.trainer?.step, 1, 20, 5), everyBars: num(m.trainer?.everyBars, 1, 32, 4), target: num(m.trainer?.target, 20, 300, 130) },
     silent: { on: m.silent?.on === true, play: num(m.silent?.play, 1, 16, 3), mute: num(m.silent?.mute, 1, 16, 1) },
@@ -62,12 +81,13 @@ function cleanMetro(m: any): MetroConfig {
 
 function cleanGroove(g: any): { bpm: number; root: number; data: Groove } {
   const d = g?.data
+  const steps = d?.steps === 32 ? 32 : 16, swing = d?.swing === 8 || d?.swing === 16 ? d.swing : 0
   return {
     bpm: num(g?.bpm, 40, 240, 96), root: num(g?.root, 0, 11, 4),
     data: {
-      drums: Object.fromEntries(ROWS.map(r => [r.id, Array.from({ length: 16 }, (_, i) => d?.drums?.[r.id]?.[i] === true)])) as Groove['drums'],
-      bass: Array.from({ length: 16 }, (_, i) => { const v = d?.bass?.[i]; return Number.isInteger(v) && v >= 0 && v <= 12 ? v : null }),
-      swing: d?.swing === 8 || d?.swing === 16 ? d.swing : 0, slap: d?.slap === true,
+      drums: Object.fromEntries(ROWS.map(r => [r.id, Array.from({ length: steps }, (_, i) => d?.drums?.[r.id]?.[i] === true)])) as Groove['drums'],
+      bass: Array.from({ length: steps }, (_, i) => { const v = d?.bass?.[i]; return Number.isInteger(v) && v >= 0 && v <= 12 ? v : null }),
+      swing, slap: d?.slap === true, steps, amount: typeof d?.amount === 'number' && d.amount >= 0 && d.amount <= 1 ? d.amount : swing ? 1 : 0,
     },
   }
 }
@@ -76,6 +96,16 @@ function cleanBacking(b: any): BackingSetup {
     text: typeof b?.text === 'string' ? b.text.slice(0, 6000) : DEFAULTS.backing.text,
     style: STYLES.find(s => s.id === b?.style)?.id ?? 'pop', bpm: num(b?.bpm, 40, 240, 100),
     bass: b?.bass === true, drums: b?.drums !== false, keys: b?.keys !== false,
+  }
+}
+function cleanFx(f: any): Fx {
+  const d = DEFAULT_FX, n = (v: unknown, lo: number, hi: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or)
+  if (!f || typeof f !== 'object') return d
+  return {
+    on: f.on === true, preset: text(f.preset, 'Custom'), eq: BANDS.map((_, i) => n(f.eq?.[i], -12, 12, 0)),
+    reverb: { on: f.reverb?.on === true, space: ['Room', 'Hall', 'Plate'].includes(f.reverb?.space) ? f.reverb.space : 'Hall', mix: n(f.reverb?.mix, 0, 100, 25), decay: n(f.reverb?.decay, 0.2, 5, 2) },
+    delay: { on: f.delay?.on === true, note: f.delay?.note in NOTE_LENGTHS ? f.delay.note : '1/4 note', feedback: n(f.delay?.feedback, 0, 85, 30) },
+    comp: { on: f.comp?.on === true, threshold: n(f.comp?.threshold, -48, 0, -18), gain: n(f.comp?.gain, 0, 12, 0) }, limiter: f.limiter === true,
   }
 }
 const numbers = (o: any, ok: (k: string) => boolean): Record<string, number> =>
@@ -94,15 +124,23 @@ export function clean(raw: any): AppData {
     metro: cleanMetro(raw.metro),
     presets: list(raw.presets).map((p, i) => ({ id: text(p.id, `preset-${i}`), name: text(p.name, 'Preset'), config: cleanMetro(p.config) })),
     lefty: raw.lefty === true,
+    micGain: typeof raw.micGain === 'number' && raw.micGain >= 0.5 && raw.micGain <= 4 ? raw.micGain : 1,
+    fret: { root: num(raw.fret?.root, 0, 11, 4), shape: [...SCALES, ...ARPEGGIOS].find(s => s.id === raw.fret?.shape)?.id ?? 'minpent' },
     groove: raw.groove ? cleanGroove(raw.groove) : DEFAULTS.groove,
     grooves: list(raw.grooves).map((g, i) => ({ id: text(g.id, `groove-${i}`), name: text(g.name, 'Groove'), ...cleanGroove(g) })),
     backing: cleanBacking(raw.backing),
     backings: list(raw.backings).map((b, i) => ({ id: text(b.id, `backing-${i}`), name: text(b.name, 'Backing track'), setup: cleanBacking(b.setup) })),
     songs: list(raw.songs).map((s, i) => ({
       id: text(s.id, `song-${i}`), title: text(s.title, 'Untitled'), artist: text(s.artist, ''), bpm: num(s.bpm, 0, 300, 0),
-      body: typeof s.body === 'string' ? s.body.slice(0, 100000) : '', shift: num(s.shift, -11, 11, 0),
+      body: typeof s.body === 'string' ? s.body.slice(0, 100000) : '', shift: num(s.shift, -11, 11, 0), key: typeof s.key === 'string' ? s.key.slice(0, 20) : '',
     })),
     setlists: list(raw.setlists).map((s, i) => ({ id: text(s.id, `set-${i}`), name: text(s.name, 'Setlist'), songs: Array.isArray(s.songs) ? s.songs.filter((x: unknown) => typeof x === 'string') : [] })),
+    fx: raw.fx ? cleanFx(raw.fx) : DEFAULT_FX,
+    fxPresets: list(raw.fxPresets).map((x, i) => ({ id: text(x.id, `fx-${i}`), name: text(x.name, 'Preset'), fx: cleanFx(x.fx) })),
+    routine: Array.isArray(raw.routine) ? list(raw.routine).map((r, i) => ({ id: text(r.id, `r-${i}`), name: text(r.name, 'Practice'), min: num(r.min, 1, 120, 10) })) : DEFAULTS.routine,
+    routineDay: { day: typeof raw.routineDay?.day === 'string' ? raw.routineDay.day.slice(0, 10) : '', secs: numbers(raw.routineDay?.secs, k => k.length < 40) },
+    tempos: numbers(raw.tempos, k => /^\d{4}-\d\d-\d\d$/.test(k)),
+    prog: Array.isArray(raw.prog) && raw.prog.length <= 16 ? raw.prog.filter((x: unknown) => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 6) : DEFAULTS.prog,
     goal: num(raw.goal, 5, 240, 20),
     log: numbers(raw.log, k => /^\d{4}-\d\d-\d\d$/.test(k)),
     best: numbers(raw.best, k => /^[a-z-]{1,30}$/.test(k)),

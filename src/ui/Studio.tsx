@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState } from 'react'
+import { audio, audioMode, capture, makeTicker, micProblem, openMic, playClick, release, takeOver, type Capture, type Mic } from '../lib/audio'
+import { output } from '../lib/fx'
+import { KINDS, loudness, overdub, picture, stamp, type Kind, type Project, type Track } from '../lib/multi'
+import { projects, saveFile, takes, type Take } from '../lib/files'
+import { wav } from '../lib/shift'
+import { newId } from '../lib/store'
+import { useWakeLock } from '../lib/wake'
+import { Delete, Icon, PLAY, Seg, Sheet, clock, useFrame, useStore } from './kit'
+
+const make = (kind: Kind, n = 0): Track => ({ id: newId(), kind, name: KINDS.find(k => k.id === kind)!.name + (n ? ` ${n + 1}` : ''), mute: false, solo: false, volume: 0.8, start: 0, blob: null })
+const fresh = (): Project => ({ id: newId(), name: 'Scratchpad', date: Date.now(), master: 0.8, tracks: [make('bass')] })
+const LIMIT = 600
+interface Run { t0: number; from: number; sources: AudioBufferSourceNode[]; gains: Map<string, GainNode>; master: GainNode; stopClick: () => void; mic?: Mic; cap?: Capture; armed?: string; count: number }
+
+export function Studio() {
+  const { data, set, say } = useStore()
+  const [p, setP] = useState<Project | null>(null)
+  const [arm, setArm] = useState('')
+  const [state, setState] = useState<'idle' | 'play' | 'record' | 'busy'>('idle')
+  const [pos, setPos] = useState(0)
+  const [click, setClick] = useState(true)
+  const [level, setLevel] = useState(0)
+  const [error, setError] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [all, setAll] = useState<Project[]>([])
+  const [list, setList] = useState<Take[]>([])
+  const [url, setUrl] = useState<{ id: string; src: string } | null>(null)
+  const sound = useRef(new Map<string, AudioBuffer>())
+  const [loaded, setLoaded] = useState(0)
+  const run = useRef<Run | null>(null)
+  const live = useRef({ p, click, metro: data.metro })
+  live.current = { p, click, metro: data.metro }
+  const alive = useRef(true)
+  const small = useRef(new Float32Array(1024))
+  useWakeLock(state === 'play' || state === 'record')
+
+  // Saved a moment after each change, and when leaving.
+  const keep = useRef<Project | null>(null)
+  const flush = useRef(() => { const x = keep.current; keep.current = null; if (x) projects.put({ ...x, date: Date.now() }).catch(() => alive.current && setError('No space left on this device to save the project.')) }).current
+  const edit = (f: (x: Project) => Project) => setP(o => { if (!o) return o; const n = f(o); keep.current = n; return n })
+  const track = (id: string, c: Partial<Track>) => edit(x => ({ ...x, tracks: x.tracks.map(t => (t.id === id ? { ...t, ...c } : t)) }))
+  useEffect(() => { const t = setTimeout(flush, 500); return () => clearTimeout(t) }, [p, flush])
+
+  const open = async (x: Project) => {
+    halt(); flush(); setP(x); setPos(0); setArm(x.tracks.find(t => !t.blob)?.id ?? x.tracks[0]?.id ?? '')
+    sound.current = new Map(); setLoaded(0)
+    for (const t of x.tracks) if (t.blob) { try { const b = await audio().decodeAudioData(await t.blob.arrayBuffer()); if (!alive.current) return; sound.current.set(t.id, b); setLoaded(n => n + 1) } catch { setError(`${t.name} could not be read.`) } }
+  }
+  const refresh = () => takes.all().then(l => alive.current && setList(l)).catch(() => {})
+  useEffect(() => {
+    alive.current = true
+    projects.all().then(l => { if (alive.current) { setAll(l); void open(l[0] ?? fresh()) } }).catch(() => { if (alive.current) { setError('Projects can’t be saved in this browser mode.'); void open(fresh()) } })
+    void refresh()
+    addEventListener('pagehide', flush)
+    return () => { removeEventListener('pagehide', flush); halt(); release(halt); alive.current = false; flush() }
+  }, [])
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url.src) }, [url])
+
+  const total = Math.max(8, ...(p?.tracks ?? []).map(t => (sound.current.has(t.id) ? t.start + sound.current.get(t.id)!.duration : 0)), state === 'record' ? pos + 2 : 0)
+  const length = Math.max(0, ...(p?.tracks ?? []).map(t => (sound.current.has(t.id) ? t.start + sound.current.get(t.id)!.duration : 0)))
+
+  const begin = (from: number, count: number, extra: Partial<Run>) => {
+    const c = audio(), t0 = c.currentTime + 0.15 + count, x = live.current.p!
+    const master = c.createGain(); master.gain.value = x.master; master.connect(output())
+    const sources: AudioBufferSourceNode[] = [], gains = new Map<string, GainNode>()
+    for (const t of x.tracks) {
+      const b = sound.current.get(t.id)
+      const g = c.createGain(); g.gain.value = loudness(t, x.tracks); g.connect(master); gains.set(t.id, g)
+      // The track being recorded stays quiet, so you never hear the old take under the new one.
+      if (!b || t.id === extra.armed || t.start + b.duration <= from) continue
+      const s = c.createBufferSource(); s.buffer = b; s.connect(g)
+      s.start(t0 + Math.max(0, t.start - from), Math.max(0, from - t.start)); sources.push(s)
+    }
+    // The click follows the project from its very start, so every take shares one beat.
+    let next = -1
+    const tick = () => {
+      const { metro: m, click } = live.current, beat = 60 / m.bpm
+      if (next < 0) next = Math.ceil((from - count) / beat - 1e-6)
+      while (t0 + next * beat - from < c.currentTime + 0.15) {
+        const at = t0 + next * beat - from, inCount = next * beat < from - 1e-6
+        if ((click || inCount) && at > c.currentTime) playClick(c, c.destination, { time: at, level: m.beats[((next % m.beats.length) + m.beats.length) % m.beats.length] || 1, sub: 0, silent: false }, m.sound)
+        next++
+      }
+    }
+    const stopClick = makeTicker(tick); tick()
+    run.current = { t0, from, sources, gains, master, stopClick, count, ...extra }
+  }
+  const halt = useRef(() => {
+    const r = run.current
+    if (!r) return
+    r.stopClick(); r.sources.forEach(s => { try { s.stop() } catch { /* not started */ } }); r.master.disconnect(); r.cap?.close(); r.mic?.close(); run.current = null
+    if (alive.current) { setState('idle'); setLevel(0) }
+  }).current
+  // Mute, solo and volume act at once while playing.
+  useEffect(() => { const r = run.current; if (r && p) { const t = audio().currentTime; r.master.gain.setTargetAtTime(p.master, t, 0.02); p.tracks.forEach(x => r.gains.get(x.id)?.gain.setTargetAtTime(loudness(x, p.tracks), t, 0.02)) } }, [p])
+
+  const play = () => {
+    if (state !== 'idle' || !length) return
+    takeOver(halt); audioMode('playback'); setError('')
+    const from = pos >= length - 0.05 ? 0 : pos
+    begin(from, 0, {}); setPos(from); setState('play')
+  }
+  const finish = () => {
+    const r = run.current
+    if (!r) return
+    if (!r.cap || !r.armed) return halt()
+    const delay = (data.delay ?? 120) / 1000, rate = r.cap.rate, end = r.cap.until()
+    // What you played reached the app a little late, so it is moved back by the measured delay.
+    const x = end > r.t0 + delay ? r.cap.read(r.t0 + delay, end) : new Float32Array(0), id = r.armed, start = r.from
+    halt(); release(halt)
+    if (x.length < rate * 0.2) return
+    const t = live.current.p!.tracks.find(t => t.id === id), old = sound.current.get(id)
+    if (!t) return
+    const same = old && old.sampleRate === rate ? { start: t.start, x: old.getChannelData(0) } : null
+    const res = overdub(same, { start, x }, rate), b = audio().createBuffer(1, res.x.length, rate)
+    b.copyToChannel(res.x as Float32Array<ArrayBuffer>, 0); sound.current.set(id, b); setLoaded(n => n + 1)
+    track(id, { start: res.start, blob: wav([res.x], rate) }); setPos(start)
+  }
+  const record = async () => {
+    if (state === 'record') return finish()
+    if (state === 'busy' || !p) return
+    let id = p.tracks.some(t => t.id === arm) ? arm : p.tracks[0]?.id
+    if (!id) { const t = make('bass'); edit(x => ({ ...x, tracks: [t] })); live.current.p = { ...p, tracks: [t] }; id = t.id }
+    setArm(id); takeOver(halt); halt(); setError(''); setState('busy')
+    try {
+      const mic = await openMic(), cap = await capture(mic)
+      if (!alive.current) { cap.close(); mic.close(); return }
+      const m = data.metro, count = click ? (m.beats.length * 60) / m.bpm : 0
+      begin(pos, count, { mic, cap, armed: id }); setState('record')
+    } catch (e) { setState('idle'); setError(micProblem(e)) }
+  }
+  useFrame(state === 'play' || state === 'record', () => {
+    const r = run.current
+    if (!r) return
+    const c = audio(), t = c.currentTime - (c.outputLatency || 0) - r.t0 + r.from
+    setPos(t)
+    if (r.mic) {
+      r.mic.analyser.getFloatTimeDomainData(small.current)
+      let m = 0; for (const v of small.current) m = Math.max(m, Math.abs(v))
+      setLevel(l => Math.max(m, l * 0.9))
+      if (t > LIMIT) finish()
+    } else if (t >= length) { halt(); release(halt); setPos(0) }
+  })
+  const pause = () => { if (state === 'record') finish(); else if (state === 'play') { const t = pos; halt(); release(halt); setPos(t) } }
+  const seek = (t: number) => { const on = state === 'play'; if (state === 'record') return; if (on) halt(); setPos(t); if (on) { begin(t, 0, {}); setState('play') } }
+
+  const mixdown = async () => {
+    if (!p || !length) return
+    setState('busy')
+    try {
+      const rate = audio().sampleRate, off = new OfflineAudioContext(1, Math.ceil(length * rate), rate), m = off.createGain(), lim = off.createDynamicsCompressor()
+      m.gain.value = p.master; lim.threshold.value = -2; lim.ratio.value = 20; lim.attack.value = 0.002; m.connect(lim).connect(off.destination)
+      for (const t of p.tracks) { const b = sound.current.get(t.id); if (!b) continue; const s = off.createBufferSource(), g = off.createGain(); s.buffer = b; g.gain.value = loudness(t, p.tracks); s.connect(g).connect(m); s.start(t.start) }
+      const out = (await off.startRendering()).getChannelData(0)
+      await takes.put({ id: newId(), name: `${p.name} mix`, date: Date.now(), secs: length, blob: wav([out], rate) }); say('Mix saved below'); void refresh()
+    } catch { setError('The mix could not be saved. The device may be out of space.') }
+    if (alive.current) setState('idle')
+  }
+  if (!p) return <section className="page"><p className="hint">Opening your project…</p></section>
+  const busy = state === 'record' || state === 'busy'
+  return (
+    <section className="page">
+      <div className="card head3">
+        <div><small>Time counter</small><strong className={pos < 0 ? 'count' : ''}>{pos < 0 ? `-${Math.ceil(-pos / (60 / data.metro.bpm))}` : stamp(pos)}</strong></div>
+        <div><small>Tempo</small><strong>{data.metro.bpm} <em>BPM</em></strong></div>
+        <label><small>Master Vol.</small><input type="range" aria-label="Master volume" min={0} max={100} value={Math.round(p.master * 100)} style={{ '--fill': `${p.master * 100}%` } as React.CSSProperties} onChange={e => edit(x => ({ ...x, master: Number(e.target.value) / 100 }))} /></label>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {p.tracks.map(t => {
+        const k = KINDS.find(k => k.id === t.kind)!, b = sound.current.get(t.id), hot = state === 'record' && run.current?.armed === t.id
+        return <div className="track-card new" key={t.id} data-loaded={loaded} style={{ '--c': `var(--${k.color})` } as React.CSSProperties}>
+          <div className="trackhead"><Icon d={k.icon} /><input aria-label="Track name" value={t.name} maxLength={40} onChange={e => track(t.id, { name: e.target.value })} /></div>
+          <div className="trackbtns"><button aria-pressed={t.mute} onClick={() => track(t.id, { mute: !t.mute })}>Mute</button><button aria-pressed={t.solo} onClick={() => track(t.id, { solo: !t.solo })}>Solo</button>
+            <button className="arm" aria-pressed={arm === t.id} aria-label={`Record on ${t.name}`} disabled={busy} onClick={() => setArm(t.id)}><i /></button>
+            {!busy && <Delete label="✕" what={t.name} onDelete={() => { sound.current.delete(t.id); edit(x => ({ ...x, tracks: x.tracks.filter(y => y.id !== t.id) })) }} />}</div>
+          <button className="lane" aria-label={`Move to a place in ${t.name}`} disabled={busy} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); seek(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total) }}>
+            {b ? picture(b.getChannelData(0), t.start, b.sampleRate, total).map((v, i) => <i key={i} style={{ height: `${Math.max(4, v * 100)}%`, opacity: v ? 1 : 0.35 }} />) : <span>{hot ? '' : arm === t.id ? 'Ready to record here' : 'Empty'}</span>}
+            {hot && <em style={{ left: `${(Math.max(0, run.current!.from) / total) * 100}%`, width: `${(Math.max(0, pos - run.current!.from) / total) * 100}%`, opacity: 0.35 + Math.min(0.6, level) }} />}
+            <b style={{ left: `${(Math.max(0, pos) / total) * 100}%` }} />
+          </button>
+          <input type="range" aria-label={`${t.name} volume`} min={0} max={100} value={Math.round(t.volume * 100)} style={{ '--fill': `${t.volume * 100}%` } as React.CSSProperties} onChange={e => track(t.id, { volume: Number(e.target.value) / 100 })} />
+        </div>
+      })}
+      <div className="btns new"><button onClick={() => { projects.all().then(setAll).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button><button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button></div>
+      <p className="hint">{data.delay === null ? 'Tracks line up best after the sound delay check in Practice, Exercises. ' : ''}Use headphones, so the other tracks stay out of the new one.</p>
+      {list.length > 0 && <h2>Mixes and takes</h2>}
+      {list.map(t => <div className="card" key={t.id}>
+        <input aria-label="Recording name" defaultValue={t.name} maxLength={60} onBlur={e => { const name = e.target.value.trim(); if (name && name !== t.name) void takes.put({ ...t, name }).then(refresh) }} />
+        {url?.id === t.id && <audio src={url.src} controls autoPlay />}
+        <div className="btns"><button disabled={busy} onClick={() => setUrl(url?.id === t.id ? null : { id: t.id, src: URL.createObjectURL(t.blob) })}>{url?.id === t.id ? 'Close player' : `Play ${clock(t.secs)}`}</button>
+          <button onClick={async () => { if (!(await saveFile(`${t.name.replace(/[^\p{L}\d _-]+/gu, '')}.${t.blob.type.includes('mp4') ? 'm4a' : t.blob.type.includes('wav') ? 'wav' : 'webm'}`, t.blob))) say('The file was not saved.') }}>Save file</button>
+          <Delete what={t.name} onDelete={async () => { await takes.remove(t.id); if (url?.id === t.id) setUrl(null); void refresh() }} /></div>
+      </div>)}
+      <div className="dock transport2">
+        <button className={state === 'record' ? 'play rec live' : 'play rec'} aria-label={state === 'record' ? 'Stop recording' : 'Record'} disabled={state === 'busy'} onClick={() => void record()}><i /></button>
+        <button className="round" aria-label="Play" disabled={!length || state !== 'idle'} onClick={play}><Icon d={PLAY} /></button>
+        <button className="round" aria-label="Pause" disabled={state !== 'play' && state !== 'record'} onClick={pause}><Icon d="M8 6v12M16 6v12" /></button>
+        <button className="round" aria-label="Back to start" disabled={state === 'record'} onClick={() => seek(0)}><Icon d="M12 6v12l-8-6zM20 6v12l-8-6z" /></button>
+        <button className="clickbtn" role="switch" aria-checked={click} onClick={() => setClick(!click)}><small>Click</small>{click ? 'On' : 'Off'}</button>
+      </div>
+      {adding && <Sheet menu title="Add Track" onClose={() => setAdding(false)}>{KINDS.map(k => <button key={k.id} className="rowmain kind" onClick={() => { const t = make(k.id, p.tracks.filter(t => t.kind === k.id).length); edit(x => ({ ...x, tracks: [...x.tracks, t] })); setArm(t.id); setAdding(false) }}><strong><Icon d={k.icon} />{k.name}</strong></button>)}</Sheet>}
+      {menu && <Sheet menu title="Projects" onClose={() => setMenu(false)}>
+        <label className="field"><span>Name of this project</span><input value={p.name} maxLength={40} onChange={e => edit(x => ({ ...x, name: e.target.value }))} /></label>
+        <button className="big" onClick={() => { const n = { ...fresh(), name: `Project ${all.length + 1}` }; void open(n); setMenu(false) }}>New project</button>
+        {all.filter(x => x.id !== p.id).map(x => <div className="row" key={x.id}><button className="rowmain" onClick={() => { void open(x); setMenu(false) }}><strong>{x.name}</strong><span>{x.tracks.length} {x.tracks.length === 1 ? 'track' : 'tracks'}</span></button><Delete what={x.name} onDelete={() => { void projects.remove(x.id).then(() => projects.all().then(setAll)) }} /></div>)}
+      </Sheet>}
+    </section>
+  )
+}

@@ -4,12 +4,17 @@ import { Smoother, detectPitch } from '../lib/pitch'
 import { audioMode, micProblem, openMic, release, startTone, takeOver, type Mic } from '../lib/audio'
 import { useWakeLock } from '../lib/wake'
 import { newId } from '../lib/store'
-import { Delete, Seg, Sheet, useFrame, useStore } from './kit'
+import { Delete, Seg, Sheet, Slider, Stepper, Toggle, useFrame, useStore } from './kit'
+import { Wave } from './Wave'
 
-/** Arc on the dial between two readings in cents. */
-function arc(from: number, to: number) {
-  const at = (c: number) => { const a = (c * 1.6 * Math.PI) / 180; return `${160 + 140 * Math.sin(a)} ${164 - 140 * Math.cos(a)}` }
-  return `M${at(from)} A140 140 0 0 1 ${at(to)}`
+/** Dial shows 20 cents each way over 42 degrees; anything further rests at the end. */
+const REACH = 20, SPAN = 2.1
+const onDial = (c: number) => Math.max(-REACH, Math.min(REACH, c))
+
+/** Piece of the fan between two readings in cents and two distances from its centre. */
+function fan(from: number, to: number, r1: number, r2: number) {
+  const at = (c: number, r: number) => { const a = (c * SPAN * Math.PI) / 180; return `${160 + r * Math.sin(a)} ${208 - r * Math.cos(a)}` }
+  return `M${at(from, r1)} L${at(from, r2)} A${r2} ${r2} 0 0 1 ${at(to, r2)} L${at(to, r1)} A${r1} ${r1} 0 0 0 ${at(from, r1)} Z`
 }
 
 export function Tuner() {
@@ -24,6 +29,7 @@ export function Tuner() {
   const [opening, setOpening] = useState(false)
   const [tone, setTone] = useState<number | null>(null)
   const [choosing, setChoosing] = useState(false)
+  const [ref, setRef] = useState(false)
   const [editing, setEditing] = useState<Tuning | null>(null)
   const micRef = useRef<Mic | null>(null)
   const stopTone = useRef<(() => void) | null>(null)
@@ -46,7 +52,7 @@ export function Tuner() {
     try {
       const m = await openMic()
       if (!alive.current) { m.close(); return }
-      smooth.current.reset(); micRef.current = m; setMic(m)
+      smooth.current.reset(); m.gain.gain.value = data.micGain; micRef.current = m; setMic(m)
     } catch (e) { setError(micProblem(e)) }
     setOpening(false)
   }
@@ -71,26 +77,29 @@ export function Tuner() {
   }
 
   const cents = reading ? Math.round(reading.cents) : 0
+  const hz = reading ? midiToFreq(reading.target + reading.cents / 100, data.a4) - midiToFreq(reading.target, data.a4) : 0
   const ok = !!reading && Math.abs(reading.cents) <= 4
   const shown = reading ? reading.target : mode === 'tones' && tone !== null ? tuning.notes[tone] : locked !== null ? tuning.notes[locked] : null
   const status = reading
     ? ok ? 'In tune' : cents < 0 ? 'Too low, tighten' : 'Too high, loosen'
-    : mode === 'tones' ? (tone !== null ? `Playing ${midiToFreq(tuning.notes[tone], data.a4).toFixed(1)} Hz` : 'Tap a string to hear it') : mic ? 'Play one string' : 'Turn on the microphone to tune'
+    : mode === 'tones' ? (tone !== null ? `Playing ${midiToFreq(tuning.notes[tone], data.a4).toFixed(1)} Hz` : 'Tap a string to hear it') : mic ? 'Play one string' : 'Ready to tune'
   const active = mode === 'tones' ? tone : reading ? reading.stringIndex : locked
 
   return (
     <section className="page tuner">
-      <button className="wide-pick" onClick={() => setChoosing(true)}><span>{tuning.group}</span><strong>{tuning.name}</strong><em>Change</em></button>
+      <Wave mic={mic} state={reading ? (ok ? 'ok' : 'on') : 'idle'} />
       <div className={'readout new' + (ok ? ' ok' : '')} aria-live="off">
-        <div className="dial">
-          <svg viewBox="0 0 320 196" role="img" aria-label={reading ? `${cents} cents` : 'No reading'}>
-            <path className="arc" d={arc(-50, 50)} /><path className="zone" d={arc(-4, 4)} />
-            {Array.from({ length: 21 }, (_, i) => (i - 10) * 5).map(c => <line key={c} className={c % 25 ? '' : 'long'} y1={-116} y2={c % 25 ? -108 : -100} transform={`translate(160 164) rotate(${c * 1.6})`} />)}
-            {reading && <g className="needle" style={{ transform: `translate(160px, 164px) rotate(${Math.max(-50, Math.min(50, reading.cents)) * 1.6}deg)` }}><circle cy={-140} r={ok ? 15 : 12} /></g>}
-          </svg>
-          <div className="note">{shown === null ? '–' : <>{noteName(shown)}<sub>{octave(shown)}</sub></>}</div>
-        </div>
-        <p className="status"><strong>{status}</strong>{reading && !ok && <span>{cents > 0 ? '+' : ''}{cents} cents</span>}</p>
+        <p className={'status' + (ok ? ' ok' : '')}><strong>{ok ? '0 / IN TUNE' : status}</strong></p>
+        <svg className="fan" viewBox="0 0 320 172" role="img" aria-label={reading ? `${cents} cents` : 'No reading'}>
+          <defs><linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--good)" stopOpacity=".55" /><stop offset="1" stopColor="var(--good)" stopOpacity="0" /></linearGradient></defs>
+          <path className="body" d={fan(-REACH, REACH, 78, 158)} /><path d={fan(-5, 5, 78, 158)} fill="url(#beam)" opacity={ok ? 1 : 0.35} />
+          <path className="low" d={fan(-REACH, -7, 146, 158)} /><path className="mid" d={fan(-7, 7, 146, 158)} /><path className="high" d={fan(7, REACH, 146, 158)} />
+          {Array.from({ length: 41 }, (_, i) => i - 20).map(c => <line key={c} className={c % 10 ? '' : 'long'} y1={-164} y2={c % 10 ? (c % 5 ? -169 : -172) : -176} transform={`translate(160 208) rotate(${c * SPAN})`} />)}
+          {[-20, -10, 0, 10, 20].map(c => <text key={c} x={160 + 188 * Math.sin((c * SPAN * Math.PI) / 180)} y={212 - 188 * Math.cos((c * SPAN * Math.PI) / 180)}>{c}</text>)}
+          <g className={ok ? 'hand ok' : 'hand'} style={{ transform: `translate(160px, 208px) rotate(${reading ? onDial(reading.cents) * SPAN : 0}deg)`, opacity: reading ? 1 : 0.25 }}><path d="M-5 -80 L-2 -157 H2 L5 -80 Z" /></g>
+        </svg>
+        <div className="notebox"><div className="note">{shown === null ? '–' : <>{noteName(shown)}<sub>{octave(shown)}</sub></>}</div>{reading && <b className="offset">{hz >= 0 ? '+' : ''}{hz.toFixed(1)} Hz<small>{cents > 0 ? '+' : ''}{cents} cents</small></b>}</div>
+        <p className="hint">Standard {data.a4} Hz</p>
       </div>
       <div className="strings" style={{ gridTemplateColumns: `repeat(${tuning.notes.length}, 1fr)` }}>
         {tuning.notes.map((n, i) => (
@@ -98,10 +107,20 @@ export function Tuner() {
           </button>
         ))}
       </div>
-      {mode === 'mic' && <p className="hint">{locked === null ? 'Finds the string for you. Tap a string to lock onto it.' : 'Locked to one string. Tap it again to unlock.'}</p>}
+      {mode === 'mic' && <div className="card new">
+        <Toggle label="Auto Mode" on={locked === null} onChange={v => { setLocked(v ? null : reading?.stringIndex ?? 0); smooth.current.reset(); setReading(null) }} />
+        <p className="hint">{locked === null ? 'Finds the string for you. Tap a string to lock onto it.' : `Listening only for the ${noteName(tuning.notes[locked])} string.`}</p>
+        <Slider label="Mic Gain" unit="%" min={50} max={400} step={10} value={Math.round(data.micGain * 100)} onChange={v => { set({ micGain: v / 100 }); if (micRef.current) micRef.current.gain.gain.value = v / 100 }} />
+      </div>}
       {error && <p className="error" role="alert">{error}</p>}
       <Seg start label="Tuning method" value={mode} options={[{ id: 'mic', name: 'Microphone' }, { id: 'tones', name: 'Reference tones' }]} onChange={m => { quiet(); setMode(m) }} />
+      <div className="info new">
+        <button className="card" onClick={() => setChoosing(true)}><small>Tuning</small><strong>{tuning.name}</strong><small>{tuning.group}</small></button>
+        <button className="card" onClick={() => setRef(true)}><small>Reference</small><strong>{data.a4} Hz</strong><small>Concert pitch A</small></button>
+      </div>
       {mode === 'mic' && <div className="dock"><button className={mic ? 'big live' : 'big'} disabled={opening} onClick={listen}>{mic ? 'Stop listening' : opening ? 'Opening microphone…' : 'Start tuning'}</button></div>}
+
+      {ref && <Sheet menu title="Reference" onClose={() => setRef(false)}><p>Most music uses 440 Hz. Change it only to match a recording or an instrument.</p><Stepper label="Concert pitch A" unit=" Hz" value={data.a4} min={415} max={466} onChange={a4 => set({ a4 })} />{data.a4 !== 440 && <button onClick={() => set({ a4: 440 })}>Back to 440 Hz</button>}</Sheet>}
 
       {choosing && (
         <Sheet menu title="Choose a tuning" onClose={() => setChoosing(false)}>

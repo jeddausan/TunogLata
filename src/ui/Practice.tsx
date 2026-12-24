@@ -7,34 +7,49 @@ import { findNotes, judge, percent, type Judged, type Mark } from '../lib/notes'
 import { checkTiming } from '../lib/timing'
 import { bass, channel, drum, mix, pluck } from '../lib/synth'
 import { useWakeLock } from '../lib/wake'
-import { Pick, Seg, Stepper, Toggle, clock, useFrame, useStore } from './kit'
+import { newId } from '../lib/store'
+import { Delete, Icon, PLAY, Pick, Ring, STOP, Seg, Stepper, Toggle, clock, useFrame, useStore } from './kit'
 import { Neck } from './Neck'
 import { useTuning } from './Fretboard'
 
-export interface TimerControl { on: boolean; secs: number; toggle: () => void }
+export interface TimerControl { on: boolean; secs: number; item: string | null; /** Seconds done today on a routine item, live. */ spent: (id: string) => number; toggle: () => void; start: (id: string) => void }
 
 export function Today({ timer }: { timer: TimerControl }) {
   const { data, set } = useStore()
+  const [edit, setEdit] = useState(false)
+  const [name, setName] = useState('')
   const today = (data.log[dayKey()] ?? 0) + timer.secs / 60
   const n = streak({ ...data.log, ...(today > 0.5 ? { [dayKey()]: today } : {}) })
-  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { k: dayKey(d), name: d.toLocaleDateString(undefined, { weekday: 'short' }), min: i === 6 ? today : data.log[dayKey(d)] ?? 0 } })
-  const top = Math.max(data.goal, ...days.map(d => d.min))
-  const total = Object.values(data.log).reduce((a, b) => a + b, 0) + timer.secs / 60
+  // This week, Monday to Sunday.
+  const day = (back: number) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + back); return d }
+  const days = Array.from({ length: 7 }, (_, i) => { const d = day(i), k = dayKey(d); return { k, name: d.toLocaleDateString(undefined, { weekday: 'short' }), min: k === dayKey() ? today : data.log[k] ?? 0 } })
+  const top = Math.max(data.goal, ...days.map(d => d.min)), week = days.reduce((a, d) => a + d.min, 0)
+  const fastest = (from: number) => Math.max(0, ...Array.from({ length: 7 }, (_, i) => data.tempos[dayKey(day(from + i))] ?? 0))
+  const now = fastest(0), before = fastest(-7), gain = now && before ? now - before : null
+  const left = data.routine.filter(r => timer.spent(r.id) < r.min * 60)
   return (
     <section className="page">
-      <div className="today"><strong>{Math.floor(today)}<small> of {data.goal} min today</small></strong><progress value={Math.min(1, today / data.goal)} /><p>{today >= data.goal ? 'Goal reached. ' : ''}{n > 0 ? `${n} ${n === 1 ? 'day' : 'days'} in a row.` : 'Start today to begin a streak.'}</p></div>
-      <button className={timer.on ? 'big live new' : 'big new'} onClick={timer.toggle}>{timer.on ? `Stop timer ${clock(timer.secs)}` : 'Start practice timer'}</button>
-      <p className="hint">The timer keeps running while you use the other tools.</p>
-      <h2>Last 7 days</h2>
-      <div className="week">{days.map(d => <div key={d.k}><b>{Math.round(d.min) || ''}</b><i className={d.min >= data.goal ? 'met' : ''} style={{ height: `${(d.min / top) * 90}px` }} /><span>{d.name}</span></div>)}</div>
-      <p className="hint">{total >= 60 ? `${(total / 60).toFixed(1)} hours` : `${Math.round(total)} minutes`} practiced in total.</p>
-      <Stepper start label="Daily goal" unit=" min" value={data.goal} min={5} max={240} step={5} onChange={goal => set({ goal })} />
+      <div className="card"><strong>Daily Goal: {data.goal}m</strong><div className="today"><Ring size={112} value={today / data.goal}>{null}</Ring><div><b className="done">{Math.floor(today)}m</b><small>/ {data.goal}m ({Math.round((today / data.goal) * 100)}%)</small><small>Streak: <em>{n} {n === 1 ? 'Day' : 'Days'}{n > 0 && ' 🔥'}</em></small></div></div></div>
+      <div className="card"><div className="between"><strong>Today’s Routine</strong><button className="quiet" onClick={() => setEdit(!edit)}>{edit ? 'Done' : 'Edit'}</button></div>
+        <ol className="routine">{data.routine.map(r => {
+          const secs = timer.spent(r.id), full = secs >= r.min * 60, on = timer.on && timer.item === r.id
+          return <li key={r.id} className={full ? 'full' : on ? 'on' : ''}>
+            {edit ? <div className="stepper"><span>{r.name}</span><button aria-label={`${r.name}: less`} disabled={r.min <= 1} onClick={() => set(d => ({ routine: d.routine.map(x => (x.id === r.id ? { ...x, min: Math.max(1, x.min - (x.min > 5 ? 5 : 1)) } : x)) }))}>−</button><output>{r.min}m</output><button aria-label={`${r.name}: more`} onClick={() => set(d => ({ routine: d.routine.map(x => (x.id === r.id ? { ...x, min: Math.min(120, x.min + (x.min >= 5 ? 5 : 1)) } : x)) }))}>+</button><Delete what={r.name} onDelete={() => set(d => ({ routine: d.routine.filter(x => x.id !== r.id) }))} /></div>
+              : <button onClick={() => timer.start(r.id)} aria-label={`${r.name}, ${r.min} minutes, ${full ? 'completed' : on ? 'in progress' : 'start'}`}><i>{full && '✓'}</i><span><b>{r.name} - {r.min}m</b><small>{full ? 'Completed' : on ? 'In Progress' : secs > 5 ? `${clock(secs)} done` : 'Tap to start'}</small></span>{on && !full && <time>{clock(Math.max(0, r.min * 60 - secs))}</time>}</button>}</li>
+        })}</ol>
+        {edit && <form className="saveas" onSubmit={e => { e.preventDefault(); if (name.trim()) { set(d => ({ routine: [...d.routine, { id: newId(), name: name.trim().slice(0, 60), min: 10 }] })); setName('') } }}><input aria-label="New routine item" placeholder="Add something to practice" value={name} maxLength={60} onChange={e => setName(e.target.value)} /><button disabled={!name.trim()}>Add</button></form>}
+        {edit && <Stepper label="Daily goal" unit="m" value={data.goal} min={5} max={240} step={5} onChange={goal => set({ goal })} />}</div>
+      <div className="card"><div className="between"><strong>Practice History</strong><small><b>{(week / 60).toFixed(1)}h</b> this week</small></div>
+        <div className="week">{days.map(d => <div key={d.k}><b>{Math.round(d.min) || ''}</b><i style={{ height: `${(d.min / top) * 96}px` }} /><span>{d.name}</span></div>)}</div></div>
+      <div className="card between"><small>BPM progression: <b>{gain === null ? (now ? `${now} bpm` : 'none yet') : `${gain > 0 ? '+' : ''}${gain} bpm`}</b></small><small>Focus areas: <b>{left.length} {left.length === 1 ? 'item' : 'items'}</b></small></div>
+      <div className="dock"><button className={timer.on ? 'big live' : 'big'} onClick={timer.toggle}><Icon d={timer.on ? STOP : PLAY} />{timer.on ? `Stop Session ${clock(timer.secs)}` : 'Start Session'}</button></div>
     </section>
   )
 }
 
 export function Exercises() {
-  const [open, setOpen] = useState(EXERCISES[0].id)
+  const { open: asked } = useStore()
+  const [open, setOpen] = useState(EXERCISES.some(e => e.id === asked) ? asked : EXERCISES[0].id)
   return <section className="page">{EXERCISES.map(e => <div key={e.id} className="ex"><button className="rowmain" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? '' : e.id)}><strong>{e.name}</strong><span>{e.bpm} bpm to start</span></button>{open === e.id && <Player ex={e} />}</div>)}<p className="hint">Tabs are for a 4-string bass in standard tuning. On a 5-string, start from your E string.</p></section>
 }
 
@@ -66,6 +81,7 @@ function Player({ ex }: { ex: Exercise }) {
   const bars = ex.notes.length / 8
 
   const begin = () => {
+    set(d => ({ tempos: { ...d.tempos, [dayKey()]: Math.max(d.tempos[dayKey()] ?? 0, bpm) } }))
     const out = channel()
     const r = startSteps(() => live.current.bpm, (bar, s, t0) => {
       const b = run.current?.tempo() ?? live.current.bpm, t = t0 + (s * 15) / b

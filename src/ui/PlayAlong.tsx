@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { audio, audioMode, release, takeOver } from '../lib/audio'
+import { output } from '../lib/fx'
 import { FILE_RATE, analyse, chordName, chordNotes, keyName, spell, type Analysis } from '../lib/harmony'
 import { findTempo, toBars } from '../lib/arrange'
 import { pitchShift, wav } from '../lib/shift'
@@ -73,7 +74,7 @@ export function PlayAlong() {
     if (!nodes.current) {
       const s = c.createMediaElementSource(p), shelf = c.createBiquadFilter(), low = c.createBiquadFilter(), gain = c.createGain()
       shelf.type = 'lowshelf'; shelf.frequency.value = 180; low.type = 'lowpass'; low.frequency.value = 20000
-      s.connect(shelf).connect(low).connect(gain).connect(c.destination)
+      s.connect(shelf).connect(low).connect(gain).connect(output())
       nodes.current = { shelf, low, gain }
     }
     if (loop && a !== null && z !== null && (p.currentTime < a || p.currentTime >= z)) p.currentTime = a
@@ -127,7 +128,7 @@ export function PlayAlong() {
   }
   const toSongbook = () => {
     const names = found!.segments.filter(s => s.chord >= 0 && s.end - s.start > 0.6).map(s => `${clock(s.start)}  ${chordName(moved(s.chord), key).replace('♭', 'b').replace('♯', '#')}`)
-    set(d => ({ songs: [...d.songs, { id: newId(), title: track!.name.slice(0, 80), artist: '', bpm: 0, shift: 0, body: `${key ? `Key: ${keyName(key).replace('♭', 'b').replace('♯', '#')}\n\n` : ''}${names.join('\n')}` }] }))
+    set(d => ({ songs: [...d.songs, { id: newId(), title: track!.name.slice(0, 80), artist: '', bpm: 0, shift: 0, key: '', body: `${key ? `Key: ${keyName(key).replace('♭', 'b').replace('♯', '#')}\n\n` : ''}${names.join('\n')}` }] }))
     say('Added to your songbook')
   }
 

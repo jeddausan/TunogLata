@@ -1,11 +1,13 @@
+import type { Project } from './multi'
+
 /** Recordings and practice songs are kept on the device in IndexedDB. */
 export interface Take { id: string; name: string; date: number; secs: number; blob: Blob }
 export interface Track { id: string; name: string; date: number; blob: Blob }
 
 function open(): Promise<IDBDatabase> {
   return new Promise((ok, no) => {
-    const r = indexedDB.open('tunoglata', 1)
-    r.onupgradeneeded = () => { r.result.createObjectStore('takes', { keyPath: 'id' }); r.result.createObjectStore('tracks', { keyPath: 'id' }) }
+    const r = indexedDB.open('tunoglata', 2)
+    r.onupgradeneeded = () => { for (const s of ['takes', 'tracks', 'projects']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' }) }
     r.onsuccess = () => ok(r.result)
     r.onerror = () => no(r.error)
   })
@@ -18,13 +20,14 @@ async function run<T>(store: string, mode: IDBTransactionMode, f: (s: IDBObjectS
     tx.onerror = tx.onabort = () => { db.close(); no(tx.error) }
   })
 }
-export const files = <T extends { id: string; date: number }>(store: 'takes' | 'tracks') => ({
+export const files = <T extends { id: string; date: number }>(store: 'takes' | 'tracks' | 'projects') => ({
   all: async () => (await run<T[]>(store, 'readonly', s => s.getAll())).sort((a, b) => b.date - a.date),
   put: (x: T) => run<void>(store, 'readwrite', s => s.put(x)),
   remove: (id: string) => run<void>(store, 'readwrite', s => s.delete(id)),
 })
 export const takes = files<Take>('takes')
 export const tracks = files<Track>('tracks')
+export const projects = files<Project>('projects')
 
 export async function saveFile(filename: string, data: Blob): Promise<boolean> {
   const claude = (window as any).claude

@@ -1,4 +1,5 @@
 import { audio } from './audio'
+import { output } from './fx'
 import { midiToFreq } from './music'
 import type { Row } from './styles'
 
@@ -12,7 +13,7 @@ export function mix(): GainNode {
     bus = c.createGain()
     const limit = c.createDynamicsCompressor()
     limit.threshold.value = -10; limit.ratio.value = 12; limit.attack.value = 0.002
-    bus.connect(limit).connect(c.destination)
+    bus.connect(limit).connect(output())
   }
   return bus
 }
