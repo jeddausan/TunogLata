@@ -514,5 +514,5 @@ input[type=range]:not(.fader)::-moz-range-thumb { background: var(--knob); box-s
 .top::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); }
 .subnav .seg [aria-checked=true] { box-shadow: none; background: linear-gradient(var(--raise), var(--raise)) padding-box, var(--brand) border-box; border: 1px solid transparent; }
 .top h1 { letter-spacing: .08em; } .top h1 span { color: inherit; }
-.logo { width: 32px; }
+.logo { width: 34px; }
 .about img { justify-self: center; height: auto; }
