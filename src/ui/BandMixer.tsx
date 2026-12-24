@@ -3,11 +3,12 @@ import { FX_PRESETS, type Fx } from '../lib/fx'
 import { Equalizer } from './Effects'
 import { Pick, Sheet, Slider, Toggle } from './kit'
 
-export interface Player { name: string; sound: boolean; record: boolean; fx: Fx; level: number }
+export interface Player { name: string; sound: boolean; record: boolean; fx: Fx; level: number; lag: number | null }
 
-export function BandMixer({ players, sync, onSync, onChange, recording, waiting, onRecord, onSaveNow, onClose }: {
+export function BandMixer({ players, sync, onSync, onChange, recording, waiting, onRecord, onSaveNow, onClose, tests, testing, onTest }: {
   players: Record<string, Player>; sync: boolean; onSync: (on: boolean) => void; onChange: (id: string, fx: Fx, level: number) => void
   recording: boolean; waiting: string | null; onRecord: () => void; onSaveNow: () => void; onClose: () => void
+  tests: Record<string, string>; testing: boolean; onTest: (id: string) => void
 }) {
   const list = Object.entries(players)
   return (
@@ -21,6 +22,8 @@ export function BandMixer({ players, sync, onSync, onChange, recording, waiting,
       {list.map(([id, p], i) => {
         const change = (c: Partial<Fx>) => onChange(id, { ...p.fx, on: true, preset: 'Custom', ...c }, p.level)
         return <div className="group" key={id}><h3>{p.name || `Player ${i + 2}`}</h3>
+          <button disabled={testing || recording || waiting !== null} onClick={() => onTest(id)}>Test delay</button>
+          {tests[id] && <p className="hint" role="status">{tests[id]}</p>}
           {!p.sound ? <p className="hint">Hasn’t allowed changes to their sound. They can switch it on in Settings, Play together.</p> : <>
             <Pick label="Preset" value={FX_PRESETS[p.fx.preset] ? p.fx.preset : 'Custom'} onChange={v => { if (FX_PRESETS[v]) onChange(id, { on: true, preset: v, ...FX_PRESETS[v] }, p.level) }}>
               {!FX_PRESETS[p.fx.preset] && <option value="Custom">Custom</option>}
