@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { parseBackup, saveBackup } from '../lib/store'
 import { Sheet, Stepper, Toggle, useStore } from './kit'
 
+declare const __VERSION__: string
+
 export function Settings({ onClose, install }: { onClose: () => void; install: (() => void) | null }) {
   const { data, set, say } = useStore()
   const [error, setError] = useState('')
@@ -15,6 +17,10 @@ export function Settings({ onClose, install }: { onClose: () => void; install: (
       <div className="group"><h3>Sound and neck</h3>
         <Stepper label="Concert pitch (A)" unit=" Hz" value={data.a4} min={415} max={466} onChange={a4 => set({ a4 })} />
         <Toggle label="Left-handed neck" on={data.lefty} onChange={lefty => set({ lefty })} /></div>
+      <div className="group"><h3>Launch animation</h3>
+        {matchMedia('(prefers-reduced-motion: reduce)').matches && <p>Reduce Motion is on in your phone’s Accessibility settings, so the logo stays still.</p>}
+        <button onClick={() => { try { sessionStorage.removeItem('quiet') } catch { /* nothing to clear */ } location.reload() }}>Play it now</button>
+        <p className="hint">TunogLata version {__VERSION__}</p></div>
       <div className="group"><h3>Backup</h3>
         <p>Everything is stored only on this device. A backup holds your settings, tunings, grooves, songs, setlists and practice history. It does not hold recordings or audio files.</p>
         <div className="btns"><button onClick={async () => { if (!(await saveBackup(data))) say('The backup was not saved.') }}>Save backup</button>

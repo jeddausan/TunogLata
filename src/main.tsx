@@ -51,6 +51,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !(window as any).cla
   const hadVersion = !!navigator.serviceWorker.controller
   let touched = false
   addEventListener('pointerdown', () => { touched = true }, { once: true })
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadVersion && !touched && performance.now() < 20000) { try { sessionStorage.setItem('quiet', '1') } catch { /* the splash plays again */ } location.reload() } })
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadVersion && !touched && performance.now() < 20000) { // Skip the splash after the reload only if it has already played to the end.
+    if (!document.getElementById('splash')) try { sessionStorage.setItem('quiet', '1') } catch { /* the splash plays again */ } location.reload() } })
   navigator.serviceWorker.register('./sw.js').catch(() => {})
 }
