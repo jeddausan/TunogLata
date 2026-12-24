@@ -28,7 +28,8 @@ export function Today({ timer }: { timer: TimerControl }) {
   const now = fastest(0), before = fastest(-7), gain = now && before ? now - before : null
   const left = data.routine.filter(r => timer.spent(r.id) < r.min * 60)
   return (
-    <section className="page">
+    <section className="page split">
+      <div className="col">
       <div className="card"><strong>Daily Goal: {data.goal}m</strong><div className="today"><Ring size={96} value={today / data.goal}>{null}</Ring><div><b className="done">{Math.floor(today)}m</b><small>/ {data.goal}m ({Math.round((today / data.goal) * 100)}%)</small><small>Streak: <em>{n} {n === 1 ? 'Day' : 'Days'}{n > 0 && ' 🔥'}</em></small></div></div></div>
       <div className="card"><div className="between"><strong>Today’s Routine</strong><button className="quiet" onClick={() => setEdit(!edit)}>{edit ? 'Done' : 'Edit'}</button></div>
         <ol className="routine">{data.routine.map(r => {
@@ -39,9 +40,12 @@ export function Today({ timer }: { timer: TimerControl }) {
         })}</ol>
         {edit && <form className="saveas" onSubmit={e => { e.preventDefault(); if (name.trim()) { set(d => ({ routine: [...d.routine, { id: newId(), name: name.trim().slice(0, 60), min: 10 }] })); setName('') } }}><input aria-label="New routine item" placeholder="Add something to practice" value={name} maxLength={60} onChange={e => setName(e.target.value)} /><button disabled={!name.trim()}>Add</button></form>}
         {edit && <Stepper label="Daily goal" unit="m" value={data.goal} min={5} max={240} step={5} onChange={goal => set({ goal })} />}</div>
+      </div>
+      <div className="col">
       <div className="card"><div className="between"><strong>Practice History</strong><small><b>{(week / 60).toFixed(1)}h</b> this week</small></div>
         <div className="week">{days.map(d => <div key={d.k} className={d.min ? '' : 'none'}><b>{Math.round(d.min) || ''}</b><i style={{ height: `${(d.min / top) * 96}px` }} /><span>{d.name}</span></div>)}</div></div>
       <div className="card between"><small>BPM progression: <b>{gain === null ? (now ? `${now} bpm` : 'none yet') : `${gain > 0 ? '+' : ''}${gain} bpm`}</b></small><small>Focus areas: <b>{left.length} {left.length === 1 ? 'item' : 'items'}</b></small></div>
+      </div>
       <div className="dock"><button className={timer.on ? 'big live' : 'big'} onClick={timer.toggle}><Icon d={timer.on ? STOP : PLAY} />{timer.on ? `Stop Session ${clock(timer.secs)}` : 'Start Session'}</button></div>
     </section>
   )

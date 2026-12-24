@@ -67,7 +67,8 @@ export function Fretboard() {
   const text = (c: (typeof chords)[number]) => `${c.numeral} (${chordLabel(c, root, minor)})`
 
   return (
-    <section className="page">
+    <section className="page split">
+      <div className="col">
       <div className="card head3 picks">
         <Pick label="Key" value={root} onChange={v => set(d => ({ fret: { ...d.fret, root: Number(v) } }))}>{NOTE_NAMES.map((n, i) => <option key={n} value={i}>{n}</option>)}</Pick>
         <Pick label="Type" value={shape} onChange={v => set(d => ({ fret: { ...d.fret, shape: v } }))}>
@@ -84,6 +85,8 @@ export function Fretboard() {
         }} />
       <Stepper label="Neck position" value={from} min={0} max={15 - ROWS} unit={from ? '' : ''} onChange={setFrom} />
       {chord && <p className="hint">Circles with numbers are the chord: which finger to use, O for an open string. Orange is the root. Gray notes are the rest of the scale.</p>}
+      </div>
+      <div className="col">
       {chord && <div className="card new"><strong>Chord Voicings</strong><div className="sounds">{VOICINGS.map(v => <button key={v.id} role="radio" aria-checked={voice === v.id} onClick={() => { setVoice(v.id); strum(v.id) }}>{v.name}<Icon d={SPEAKER} /></button>)}</div></div>}
       <div className="card"><div className="between"><strong>Progression Builder</strong><button className="round" aria-label={playing ? 'Stop progression' : 'Play progression'} disabled={!data.prog.length} onClick={jam}><Icon d={playing ? STOP : PLAY} /></button></div>
         <div className="prog">{data.prog.map((c, i) => <button key={i} className={step === i ? 'now' : ''} aria-label={`${text(chords[c])}, tap to remove`} onClick={() => set(d => ({ prog: d.prog.filter((_, k) => k !== i) }))}>{text(chords[c])}</button>)}{data.prog.length < 16 && <button className="add" aria-label="Add a chord" onClick={() => setAdding(true)}>+</button>}</div>
@@ -94,6 +97,7 @@ export function Fretboard() {
       <button onClick={playScale}>Play the scale</button>
       <Toggle label="Left-handed neck" on={data.lefty} onChange={lefty => set({ lefty })} />
       <button className="quiet" onClick={() => go('tuner')}>Neck follows your tuning: {tuning.group}, {tuning.name}</button>
+      </div>
       {adding && <Sheet menu title="Add a chord" onClose={() => setAdding(false)}>{chords.map((c, i) => <button key={i} className="rowmain" onClick={() => { set(d => ({ prog: [...d.prog, i] })); strumOne(c); setAdding(false) }}><strong>{c.numeral}</strong><span>{chordLabel(c, root, minor)}</span></button>)}</Sheet>}
     </section>
   )

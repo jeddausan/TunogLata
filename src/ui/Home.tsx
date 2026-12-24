@@ -59,7 +59,7 @@ export function Home({ metro, timer }: { metro: MetroControl; timer: TimerContro
   const pinned = tools.filter(t => data.pins.includes(t.to) && show(t.group)), rest = tools.filter(t => !data.pins.includes(t.to) && show(t.group))
 
   return (
-    <section className="page">
+    <section className="page home">
       <input type="search" className="search" aria-label="Search" placeholder="Search tools, scales, tracks..." value={q} onChange={e => setQ(e.target.value)} />
       {q.trim() ? <>
         {found.length === 0 && <p className="hint">Nothing found. Try “pentatonic”, “tempo” or a song title.</p>}
