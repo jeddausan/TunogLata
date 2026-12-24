@@ -514,7 +514,8 @@ input[type=range]:not(.fader)::-moz-range-thumb { background: var(--knob); box-s
 .top::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); }
 .subnav .seg [aria-checked=true] { box-shadow: none; background: linear-gradient(var(--raise), var(--raise)) padding-box, var(--brand) border-box; border: 1px solid transparent; }
 .top h1 { letter-spacing: .08em; } .top h1 span { color: inherit; }
-.logo { width: 34px; }
+/* Drawn larger than its box, so the header stays the same height. */
+.logo { width: 40px; transform: scale(1.12); transform-origin: left center; } .top .logo + h1 { margin-left: 8px; }
 .about img { justify-self: center; height: auto; }
 
 /* The background: soft light in the logo's colours over the navy. It stays put while the page scrolls. */
