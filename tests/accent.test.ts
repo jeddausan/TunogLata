@@ -6,7 +6,7 @@ describe('accent color', () => {
   it('stays readable at every hue', () => {
     for (let h = 0; h < 360; h++) {
       const { main, soft } = accent(h)
-      for (const back of ['#14080a', '#121218']) expect(contrast(main, back), `${h} ${main}`).toBeGreaterThanOrEqual(4.5)
+      for (const back of ['#14080a', '#0f1115']) expect(contrast(main, back), `${h} ${main}`).toBeGreaterThanOrEqual(4.5)
       expect(contrast(soft, '#2a2a36'), `${h} ${soft}`).toBeGreaterThanOrEqual(4.5)
     }
   })
