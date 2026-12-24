@@ -100,7 +100,6 @@ export function Tuner() {
           <g className={ok ? 'hand ok' : 'hand'} style={{ transform: `translate(160px, 208px) rotate(${reading ? onDial(reading.cents) * SPAN : 0}deg)`, opacity: reading ? 1 : 0.25 }}><path d="M-5 -80 L-2 -157 H2 L5 -80 Z" /></g>
         </svg>
         <div className="notebox"><div className={shown === null ? 'note none' : 'note'}>{shown === null ? '–' : <>{noteName(shown)}<sub>{octave(shown)}</sub></>}</div>{reading && <b className="offset">{hz >= 0 ? '+' : ''}{hz.toFixed(1)} Hz<small>{cents > 0 ? '+' : ''}{cents} cents</small></b>}</div>
-        <p className="hint">Standard {data.a4} Hz</p>
       </div>
       <div className="strings" style={{ gridTemplateColumns: `repeat(${tuning.notes.length}, 1fr)` }}>
         {tuning.notes.map((n, i) => (
