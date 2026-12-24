@@ -422,13 +422,14 @@ input[type=range].fader::-webkit-slider-runnable-track { width: 8px; height: 100
 input[type=range].fader::-moz-range-track { width: 8px; border-radius: 8px; background: var(--line); }
 input[type=range].fader::-webkit-slider-thumb { width: 32px; height: 16px; margin: 0; transform: translateX(-12px); border-radius: 8px; border: 0; background: var(--ink); }
 input[type=range].fader::-moz-range-thumb { width: 32px; height: 16px; border-radius: 8px; border: 0; background: var(--ink); }
-.strip.main .stereo { display: flex; justify-content: center; gap: 8px; height: 160px; }
+.strip.main .stereo { display: flex; justify-content: center; gap: 8px; flex: 1; min-height: 80px; }
 .stereo span { width: 8px; border-radius: 8px; background: var(--deep); overflow: hidden; }
 .stereo i { display: block; height: 100%; background: var(--good); transform-origin: bottom; }
 .stereo .l { transform: scaleY(var(--left, 0)); } .stereo .r { transform: scaleY(var(--right, 0)); }
 .mixer .strip:not(.main) { flex: 1 0 152px; }
-.strip.main { width: 112px; }
-.strip.main .fader { margin-top: auto; }
+/* The main strip stays in view while the members scroll past it. */
+.strip.main { width: 112px; position: sticky; right: 0; z-index: 1; box-shadow: -8px 0 var(--bg); }
+.page.band > .col > .first { order: -1; }
 
 /* Laptop: the tools move to a side menu and the main screens use two columns. Short screens keep the phone layout. */
 @media (min-width: 960px) and (min-height: 560px) {
@@ -447,6 +448,10 @@ input[type=range].fader::-moz-range-thumb { width: 32px; height: 16px; border-ra
   .page.split > * { grid-column: 1 / -1; }
   .page.split > .col { grid-column: auto; display: grid; gap: var(--in); align-content: start; }
   .col > :first-child, .col + .col > :is(h2, .new):first-child { margin-top: 0; }
+  /* The mixer takes the width its strips need, and the selected member's sound gets the rest. */
+  .page.split.band { grid-template-columns: fit-content(60%) minmax(0, 1fr); }
+  .band > .col:first-child { min-width: 344px; }
+  .band input[type=range].fader { height: 120px; }
   .page.home { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .page.home > * { grid-column: 1 / -1; }
   .page.home > .widget { grid-column: span 1; }
