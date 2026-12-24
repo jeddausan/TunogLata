@@ -516,3 +516,13 @@ input[type=range]:not(.fader)::-moz-range-thumb { background: var(--knob); box-s
 .top h1 { letter-spacing: .08em; } .top h1 span { color: inherit; }
 .logo { width: 34px; }
 .about img { justify-self: center; height: auto; }
+
+/* The background: soft light in the logo's colours over the navy. It stays put while the page scrolls. */
+body { background: none; }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(120% 56% at 0% 0%, color-mix(in srgb, var(--main) 17%, transparent), transparent 62%),
+    radial-gradient(110% 60% at 100% 38%, #832fc347, transparent 64%),
+    radial-gradient(120% 56% at 8% 100%, #0eeed621, transparent 62%),
+    linear-gradient(180deg, #0d152c, var(--bg) 58%, #070a18); }
+.top { background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.dock { background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 82%, transparent) 34%); }
