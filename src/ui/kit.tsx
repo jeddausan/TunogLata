@@ -148,3 +148,17 @@ export function Knob({ label, value, min, max, step = 1, show, onChange }: { lab
     </div>
   )
 }
+
+/** Playing the microphone through a speaker squeals, so the first time, ask. */
+let wearing = false
+export function useHeadphones() {
+  const [waiting, setWaiting] = useState<(() => void) | null>(null)
+  return {
+    ask: (start: () => void) => { if (wearing) start(); else setWaiting(() => start) },
+    sheet: waiting && <Sheet title="Wearing headphones?" onClose={() => setWaiting(null)}>
+      <p>Without wired headphones, the speaker plays into the microphone and squeals loudly. You don’t need this to be recorded.</p>
+      <button className="big" onClick={() => { wearing = true; setWaiting(null); waiting() }}>I’m wearing headphones</button>
+      <button className="quiet" onClick={() => setWaiting(null)}>Cancel</button>
+    </Sheet>,
+  }
+}

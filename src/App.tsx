@@ -22,7 +22,7 @@ import { Studio } from './ui/Studio'
 import { Effects } from './ui/Effects'
 import { setFx, setMain } from './lib/fx'
 import { audio } from './lib/audio'
-import { restartLive, setStrip } from './lib/live'
+import { onFeedback, restartLive, setStrip } from './lib/live'
 import { canPickOutput } from './lib/input'
 import { BandScreen } from './ui/BandScreen'
 import { pluck } from './lib/synth'
@@ -103,6 +103,7 @@ export function App() {
   }, [data.output])
   useEffect(() => setStrip(data.strip, data.monitor), [data.strip, data.monitor])
   useEffect(() => setMain(data.master), [data.master])
+  useEffect(() => onFeedback(() => setMsg('Sound stopped: it was feeding back. Use wired headphones, then try again.')), [])
 
   // Practice session: real elapsed time, saved to the day it started and to the routine item in progress.
   const begun = useRef(0), item = useRef<string | null>(null)
