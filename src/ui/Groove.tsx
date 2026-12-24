@@ -19,6 +19,7 @@ export function Groove() {
   const [playing, setPlaying] = useState(false)
   const [step, setStep] = useState(-1)
   const [brush, setBrush] = useState(0)
+  const [from, setFrom] = useState(0)
   const run = useRef<ReturnType<typeof startSteps> | null>(null)
   useWakeLock(playing)
   const stop = useRef(() => { run.current?.stop(); run.current = null; setPlaying(false); setStep(-1) }).current
@@ -53,19 +54,17 @@ export function Groove() {
     <section className="page">
       <h2>Start from a style</h2>
       <div className="chips">{STYLES.map(s => <button key={s.id} onClick={() => set(d => ({ groove: { ...d.groove, bpm: s.bpm, data: s.groove } }))}>{s.name}</button>)}</div>
-      {[0, 8].map(from => (
-        <div className="grid" key={from}>
-          <div className="gridrow head"><span>{from ? 'Beats 3 and 4' : 'Beats 1 and 2'}</span></div>
+      <Seg start label="Part of the bar" value={from} options={[{ id: 0, name: 'Beats 1 and 2' }, { id: 8, name: 'Beats 3 and 4' }]} onChange={setFrom} />
+        <div className="grid">
           {ROWS.map(r => <div className="gridrow" key={r.id}><span>{r.name}</span>{Array.from({ length: 8 }, (_, k) => from + k).map(i =>
             <button key={i} className={(i % 4 ? '' : 'beat') + (step === i ? ' now' : '')} aria-pressed={g.data.drums[r.id][i]} aria-label={`${r.name}, step ${i + 1}`} onClick={() => flip(r.id, i)} />)}</div>)}
           <div className="gridrow bass"><span>Bass</span>{Array.from({ length: 8 }, (_, k) => from + k).map(i =>
             <button key={i} className={(i % 4 ? '' : 'beat') + (step === i ? ' now' : '')} aria-pressed={g.data.bass[i] !== null} aria-label={`Bass, step ${i + 1}: ${g.data.bass[i] === null ? 'empty' : name(g.data.bass[i]!)}`} onClick={() => paint(i)}>{g.data.bass[i] === null ? '' : name(g.data.bass[i]!)}</button>)}</div>
         </div>
-      ))}
       <h2>Bass note to place</h2>
       <div className="chips tight">{Array.from({ length: 13 }, (_, n) => <button key={n} aria-pressed={brush === n} onClick={() => { setBrush(n); if (!playing) pluck(bassRoot(g.root) + n, 0.5) }}>{name(n)}<small>{spell(g.root + n, { root: g.root, minor: [1, 3, 8, 10].includes(n) })}</small></button>)}</div>
       <div className="dock"><button className={playing ? 'big live' : 'big'} onClick={toggle}>{playing ? 'Stop' : 'Play groove'}</button></div>
-      <Stepper label="Tempo" unit=" bpm" value={g.bpm} min={40} max={240} step={2} onChange={bpm => set(d => ({ groove: { ...d.groove, bpm } }))} />
+      <Stepper start label="Tempo" unit=" bpm" value={g.bpm} min={40} max={240} step={2} onChange={bpm => set(d => ({ groove: { ...d.groove, bpm } }))} />
       <Pick label="Root note" value={g.root} onChange={v => set(d => ({ groove: { ...d.groove, root: Number(v) } }))}>{NOTE_NAMES.map((n, i) => <option key={n} value={i}>{n}</option>)}</Pick>
       <h2>Feel</h2>
       <Seg label="Swing" value={g.data.swing} options={[{ id: 0, name: 'Straight' }, { id: 8, name: 'Swing 8ths' }, { id: 16, name: 'Swing 16ths' }]} onChange={v => edit({ swing: v as G['swing'] })} />

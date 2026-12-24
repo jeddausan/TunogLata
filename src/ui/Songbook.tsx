@@ -47,19 +47,19 @@ export function Songbook() {
       {tab === 'songs' && <>
         {data.songs.length > 4 && <input type="search" aria-label="Search songs" placeholder="Search songs" value={q} onChange={e => setQ(e.target.value)} />}
         {data.songs.length === 0 && <p className="hint">No songs yet. Add your own lyrics, chords and tabs, then open them in stage mode.</p>}
-        {songs.map(s => <div className="row" key={s.id}><button className="rowmain" onClick={() => setStage({ ids: [s.id], at: 0 })}><strong>{s.title}</strong><span>{[s.artist, s.bpm ? `${s.bpm} bpm` : ''].filter(Boolean).join(', ')}</span></button><button className="quiet" onClick={() => setEdit(s)}>Edit</button></div>)}
-        <button className="big" onClick={() => setEdit({ id: newId(), title: '', artist: '', bpm: 0, body: '', shift: 0 })}>Add a song</button>
+        {songs.map((s, i) => <div className={i ? 'row' : 'row new'} key={s.id}><button className="rowmain" onClick={() => setStage({ ids: [s.id], at: 0 })}><strong>{s.title}</strong><span>{[s.artist, s.bpm ? `${s.bpm} bpm` : ''].filter(Boolean).join(', ')}</span></button><button className="quiet" onClick={() => setEdit(s)}>Edit</button></div>)}
+        <button className="big new" onClick={() => setEdit({ id: newId(), title: '', artist: '', bpm: 0, body: '', shift: 0 })}>Add a song</button>
       </>}
       {tab === 'sets' && !list && <>
         {data.setlists.length === 0 && <p className="hint">Make a setlist for a gig, add songs in order, then swipe through them on stage.</p>}
-        {data.setlists.map(s => <div className="row" key={s.id}><button className="rowmain" onClick={() => setOpenSet(s.id)}><strong>{s.name}</strong><span>{s.songs.length} {s.songs.length === 1 ? 'song' : 'songs'}</span></button><Delete what={s.name} onDelete={() => set(d => ({ setlists: d.setlists.filter(x => x.id !== s.id) }))} /></div>)}
+        {data.setlists.map((s, i) => <div className={i ? 'row' : 'row new'} key={s.id}><button className="rowmain" onClick={() => setOpenSet(s.id)}><strong>{s.name}</strong><span>{s.songs.length} {s.songs.length === 1 ? 'song' : 'songs'}</span></button><Delete what={s.name} onDelete={() => set(d => ({ setlists: d.setlists.filter(x => x.id !== s.id) }))} /></div>)}
         <SaveAs label="New setlist name" onSave={name => { const id = newId(); set(d => ({ setlists: [...d.setlists, { id, name, songs: [] }] })); setOpenSet(id) }} />
       </>}
       {tab === 'sets' && list && <>
         <button className="quiet" onClick={() => setOpenSet(null)}>Back to setlists</button>
         <h2 className="songname">{list.name}</h2>
         {list.songs.map((id, i) => <div className="row" key={i}><button className="rowmain" onClick={() => setStage({ ids: list.songs, at: i })}><strong>{i + 1}. {title(id)}</strong></button><button aria-label={`Move ${title(id)} up`} disabled={!i} onClick={() => move(i, -1)}>↑</button><button aria-label={`Move ${title(id)} down`} disabled={i === list.songs.length - 1} onClick={() => move(i, 1)}>↓</button><button aria-label={`Take ${title(id)} out`} onClick={() => change(list.songs.filter((_, k) => k !== i))}>×</button></div>)}
-        {list.songs.length > 0 && <button className="big" onClick={() => setStage({ ids: list.songs, at: 0 })}>Start stage mode</button>}
+        {list.songs.length > 0 && <button className="big new" onClick={() => setStage({ ids: list.songs, at: 0 })}>Start stage mode</button>}
         <h2>Add songs</h2>
         {data.songs.length === 0 && <p className="hint">Your songbook is empty. Add songs there first.</p>}
         <div className="chips">{data.songs.map(s => <button key={s.id} onClick={() => change([...list.songs, s.id])}>+ {s.title}</button>)}</div>

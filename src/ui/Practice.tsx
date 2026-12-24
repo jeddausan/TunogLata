@@ -21,12 +21,12 @@ export function Today({ timer }: { timer: TimerControl }) {
   return (
     <section className="page">
       <div className="today"><strong>{Math.floor(today)}<small> of {data.goal} min today</small></strong><progress value={Math.min(1, today / data.goal)} /><p>{today >= data.goal ? 'Goal reached. ' : ''}{n > 0 ? `${n} ${n === 1 ? 'day' : 'days'} in a row.` : 'Start today to begin a streak.'}</p></div>
-      <button className="big" onClick={timer.toggle}>{timer.on ? `Stop timer ${clock(timer.secs)}` : 'Start practice timer'}</button>
+      <button className={timer.on ? 'big live new' : 'big new'} onClick={timer.toggle}>{timer.on ? `Stop timer ${clock(timer.secs)}` : 'Start practice timer'}</button>
       <p className="hint">The timer keeps running while you use the other tools.</p>
       <h2>Last 7 days</h2>
       <div className="week">{days.map(d => <div key={d.k}><b>{Math.round(d.min) || ''}</b><i className={d.min >= data.goal ? 'met' : ''} style={{ height: `${(d.min / top) * 90}px` }} /><span>{d.name}</span></div>)}</div>
       <p className="hint">{total >= 60 ? `${(total / 60).toFixed(1)} hours` : `${Math.round(total)} minutes`} practiced in total.</p>
-      <Stepper label="Daily goal" unit=" min" value={data.goal} min={5} max={240} step={5} onChange={goal => set({ goal })} />
+      <Stepper start label="Daily goal" unit=" min" value={data.goal} min={5} max={240} step={5} onChange={goal => set({ goal })} />
     </section>
   )
 }
@@ -74,7 +74,7 @@ function Player({ ex }: { ex: Exercise }) {
       })}
       <Stepper label="Tempo" unit=" bpm" value={bpm} min={40} max={200} step={5} onChange={setBpm} />
       <Toggle label="Hear the bass notes" on={note} onChange={setNote} />
-      <button className="big" onClick={toggle}>{playing ? 'Stop' : 'Play along'}</button>
+      <button className={playing ? 'big live' : 'big'} onClick={toggle}>{playing ? 'Stop' : 'Play along'}</button>
     </div>
   )
 }
@@ -92,7 +92,7 @@ function useScore(id: string) {
   const best = data.best[id] ?? 0
   return { run, best: Math.max(best, run), right: () => { const n = run + 1; setRun(n); if (n > best) set(d => ({ best: { ...d.best, [id]: n } })) }, wrong: () => setRun(0), reset: () => setRun(0) }
 }
-const Score = ({ s }: { s: { run: number; best: number } }) => <p className="score"><span>Right in a row <b>{s.run}</b></span><span>Best <b>{s.best}</b></span></p>
+const Score = ({ s }: { s: { run: number; best: number } }) => <p className="score new"><span>Right in a row <b>{s.run}</b></span><span>Best <b>{s.best}</b></span></p>
 
 function FindNote() {
   const { data } = useStore()
@@ -113,7 +113,7 @@ function FindNote() {
     if (ok) { s.right(); wait.current = window.setTimeout(() => { setMark(null); setQ(make(q)) }, 700) } else s.wrong()
   }
   return <>
-    <div className="ask"><strong>{NOTE_NAMES[q.pc]}</strong><span>Find it on the {NOTE_NAMES[tuning.notes[q.str] % 12]} string (string {tuning.notes.length - q.str})</span></div>
+    <div className="ask new"><strong>{NOTE_NAMES[q.pc]}</strong><span>Find it on the {NOTE_NAMES[tuning.notes[q.str] % 12]} string (string {tuning.notes.length - q.str})</span></div>
     <Neck key={String(data.lefty)} notes={tuning.notes} frets={12} lefty={data.lefty} onTap={tapNeck} dot={(m, st, f) => (mark && mark.s === st && mark.f === f ? { text: mark.ok ? '✓' : NOTE_NAMES[m % 12], root: mark.ok } : st === q.str && !f ? { text: '?', faint: true } : null)} />
     <p className="hint" role="status">{mark ? (mark.ok ? 'Right.' : `Not that one. ${mark.s !== q.str ? 'Look on the string marked with “?”.' : 'The label shows the note you tapped.'}`) : 'Scroll the neck sideways to reach every fret.'}</p>
     <Score s={s} /><Toggle label="Natural notes only" on={naturals} onChange={v => { setNaturals(v); s.reset() }} />
@@ -131,10 +131,10 @@ function Ear() {
   const next = () => { const x = { root: 31 + rand(10), gap: set[rand(set.length)] }; setQ(x); setTried([]); sound(x) }
   const guess = (g: number) => { if (!q || done) return; if (g === q.gap) { if (!tried.length) s.right() } else s.wrong(); setTried([...tried, g]) }
   return <>
-    <Pick label="Level" value={level} onChange={v => { setLevel(v); setQ(null); setTried([]); s.reset() }}>{EAR_LEVELS.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</Pick>
-    <div className="ask words"><strong>{done ? INTERVAL_NAMES[q!.gap] : '?'}</strong><span role="status">{!q ? 'You hear two notes. Name the distance between them.' : done ? 'Right.' : tried.length ? 'Not that one. Listen again.' : 'How far apart are the notes?'}</span></div>
+    <Pick start label="Level" value={level} onChange={v => { setLevel(v); setQ(null); setTried([]); s.reset() }}>{EAR_LEVELS.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</Pick>
+    <div className="ask words new"><strong>{done ? INTERVAL_NAMES[q!.gap] : '?'}</strong><span role="status">{!q ? 'You hear two notes. Name the distance between them.' : done ? 'Right.' : tried.length ? 'Not that one. Listen again.' : 'How far apart are the notes?'}</span></div>
     <div className="two"><button className="big" onClick={() => (q && !done ? sound(q) : next())}>{!q ? 'Start' : done ? 'Next' : 'Hear it again'}</button></div>
-    <div className="answers">{set.map(g => <button key={g} disabled={!q || (tried.includes(g) && g !== q.gap)} className={done && g === q!.gap ? 'ok' : ''} onClick={() => guess(g)}>{INTERVAL_NAMES[g]}</button>)}</div>
+    <div className="answers new">{set.map(g => <button key={g} disabled={!q || (tried.includes(g) && g !== q.gap)} className={done && g === q!.gap ? 'ok' : ''} onClick={() => guess(g)}>{INTERVAL_NAMES[g]}</button>)}</div>
     <Score s={s} />
   </>
 }

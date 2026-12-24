@@ -37,12 +37,12 @@ export function Fretboard() {
           <optgroup label="Arpeggios">{ARPEGGIOS.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
         </Pick>
       </div>
-      <div className="notes">{s.notes.map(n => <span key={n} className={n ? '' : 'root'}>{spellIn(root + n, root, s.notes)}<small>{DEGREES[n]}</small></span>)}</div>
+      <div className="notes new">{s.notes.map(n => <span key={n} className={n ? '' : 'root'}>{spellIn(root + n, root, s.notes)}<small>{DEGREES[n]}</small></span>)}</div>
       <Neck key={String(data.lefty)} notes={tuning.notes} lefty={data.lefty} onTap={m => { pluck(m); setLit(m) }}
         dot={m => { const d = degree(m); return s.notes.includes(d) ? { text: label === 'notes' ? spellIn(m, root, s.notes) : DEGREES[d], root: d === 0, faint: lit !== null && lit !== m } : lit === m ? { text: spellIn(m, root, s.notes) } : null }} />
       <Seg label="Show" value={label} options={[{ id: 'notes', name: 'Note names' }, { id: 'degrees', name: 'Scale steps' }]} onChange={setLabel} />
       <div className="dock"><button className="big" onClick={play}>Play it</button></div>
-      <Toggle label="Left-handed neck" on={data.lefty} onChange={lefty => set({ lefty })} />
+      <Toggle start label="Left-handed neck" on={data.lefty} onChange={lefty => set({ lefty })} />
       <button className="quiet" onClick={() => go('tuner')}>Neck follows your tuning: {tuning.group}, {tuning.name}</button>
     </section>
   )

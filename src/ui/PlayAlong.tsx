@@ -134,7 +134,7 @@ export function PlayAlong() {
         <div className="btns three"><button aria-pressed={a !== null} onClick={() => { setA(time); if (z !== null && z <= time) setZ(null) }}>Start{a !== null ? ` ${clock(a)}` : ' here'}</button><button aria-pressed={z !== null} disabled={a === null || time <= a + 0.3} onClick={() => { setZ(time); setLoop(true) }}>End{z !== null ? ` ${clock(z)}` : ' here'}</button><button disabled={a === null} onClick={() => { setA(null); setZ(null) }}>Clear</button></div>
         {a !== null && z !== null && <Toggle label="Repeat the loop" on={loop} onChange={setLoop} />}
         <h2>Speed</h2>
-        <Stepper label="Same pitch, new speed" unit="%" value={speed} min={40} max={150} step={5} onChange={setSpeed} />
+        <Stepper label="Playback speed" unit="%" value={speed} min={40} max={150} step={5} onChange={setSpeed} />
         <h2>Bass level</h2>
         <Seg label="Bass level" value={eq} options={[...EQ]} onChange={setEq} />
         <h2>Key change</h2>

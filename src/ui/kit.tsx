@@ -5,18 +5,18 @@ export interface Store { data: AppData; set: (change: Partial<AppData> | ((d: Ap
 export const StoreContext = createContext<Store>(null!)
 export const useStore = () => useContext(StoreContext)
 
-export function Seg<T extends string | number>({ label, options, value, onChange }: { label: string; options: { id: T; name: string }[]; value: T; onChange: (v: T) => void }) {
+export function Seg<T extends string | number>({ label, options, value, start, onChange }: { label: string; start?: boolean; options: { id: T; name: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="seg" role="radiogroup" aria-label={label}>
+    <div className={start ? 'seg new' : 'seg'} role="radiogroup" aria-label={label}>
       {options.map(o => <button key={o.id} role="radio" aria-checked={o.id === value} onClick={() => onChange(o.id)}>{o.name}</button>)}
     </div>
   )
 }
 
-export function Stepper({ label, value, min, max, step = 1, unit = '', onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {
+export function Stepper({ label, value, min, max, step = 1, unit = '', start, onChange }: { label: string; start?: boolean; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {
   const to = (v: number) => onChange(Math.min(max, Math.max(min, v)))
   return (
-    <div className="stepper">
+    <div className={start ? 'stepper new' : 'stepper'}>
       <span>{label}</span>
       <button aria-label={`${label}: less`} disabled={value <= min} onClick={() => to(value - step)}>−</button>
       <output>{value}{unit}</output>
@@ -25,12 +25,12 @@ export function Stepper({ label, value, min, max, step = 1, unit = '', onChange 
   )
 }
 
-export function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
-  return <button className="toggle" role="switch" aria-checked={on} onClick={() => onChange(!on)}><span>{label}</span><i /></button>
+export function Toggle({ label, on, start, onChange }: { label: string; start?: boolean; on: boolean; onChange: (v: boolean) => void }) {
+  return <button className={start ? 'toggle new' : 'toggle'} role="switch" aria-checked={on} onClick={() => onChange(!on)}><span>{label}</span><i /></button>
 }
 
-export function Pick({ label, value, onChange, children }: { label: string; value: string | number; onChange: (v: string) => void; children: ReactNode }) {
-  return <label className="pick"><span>{label}</span><select value={value} onChange={e => onChange(e.target.value)}>{children}</select></label>
+export function Pick({ label, value, start, onChange, children }: { label: string; start?: boolean; value: string | number; onChange: (v: string) => void; children: ReactNode }) {
+  return <label className={start ? 'pick new' : 'pick'}><span>{label}</span><select value={value} onChange={e => onChange(e.target.value)}>{children}</select></label>
 }
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

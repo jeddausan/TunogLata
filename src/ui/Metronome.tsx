@@ -24,7 +24,7 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
         <button aria-label="Faster" onClick={() => change({ bpm: clampBpm(m.bpm + 1) })}>+</button>
       </div>
       <input type="range" aria-label="Tempo" min={MIN_BPM} max={MAX_BPM} value={m.bpm} onChange={e => change({ bpm: Number(e.target.value) })} />
-      <div className={'beats' + (live?.silent ? ' hush' : '')} style={{ gridTemplateColumns: `repeat(${m.beats.length > 8 ? Math.ceil(m.beats.length / 2) : m.beats.length}, 1fr)` }}>
+      <div className={'beats new' + (live?.silent ? ' hush' : '')} style={{ gridTemplateColumns: `repeat(${m.beats.length > 8 ? Math.ceil(m.beats.length / 2) : m.beats.length}, 1fr)` }}>
         {m.beats.map((b, i) => (
           <button key={i} className={`lv${b}` + (live?.beat === i ? ' hit' : '')} aria-label={`Beat ${i + 1}: ${['off', 'normal', 'accent'][b]}`}
             onClick={() => setBeats(m.beats.map((x, k) => (k === i ? (((x + 2) % 3) as Level) : x)))}><i /><span>{i + 1}</span></button>
@@ -53,7 +53,7 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
         <Stepper label="Play" unit={m.silent.play === 1 ? ' bar' : ' bars'} value={m.silent.play} min={1} max={16} onChange={play => change({ silent: { ...m.silent, play } })} />
         <Stepper label="Then silent for" unit={m.silent.mute === 1 ? ' bar' : ' bars'} value={m.silent.mute} min={1} max={16} onChange={mute => change({ silent: { ...m.silent, mute } })} />
       </div>}
-      <label className="slide"><span>Volume</span><input type="range" min={0} max={100} value={Math.round(m.volume * 100)} onChange={e => change({ volume: Number(e.target.value) / 100 })} /></label>
+      <label className="slide new"><span>Volume</span><input type="range" min={0} max={100} value={Math.round(m.volume * 100)} onChange={e => change({ volume: Number(e.target.value) / 100 })} /></label>
       <h2>Saved settings</h2>
       {data.presets.map(p => <div className="row" key={p.id}><button className="rowmain" onClick={() => { set({ metro: p.config }); say(`Loaded ${p.name}`) }}><strong>{p.name}</strong><span>{p.config.bpm} bpm, {p.config.meter === 'custom' ? `${p.config.beats.length} beats` : p.config.meter}</span></button><Delete what={p.name} onDelete={() => set(d => ({ presets: d.presets.filter(x => x.id !== p.id) }))} /></div>)}
       <SaveAs label="Name these settings" onSave={name => set(d => ({ presets: [...d.presets, { id: newId(), name, config: d.metro }] }))} />

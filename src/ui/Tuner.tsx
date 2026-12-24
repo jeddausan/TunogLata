@@ -81,7 +81,7 @@ export function Tuner() {
   return (
     <section className="page tuner">
       <button className="wide-pick" onClick={() => setChoosing(true)}><span>{tuning.group}</span><strong>{tuning.name}</strong><em>Change</em></button>
-      <div className={'readout' + (ok ? ' ok' : '')} aria-live="off">
+      <div className={'readout new' + (ok ? ' ok' : '')} aria-live="off">
         <div className="dial">
           <svg viewBox="0 0 320 196" role="img" aria-label={reading ? `${cents} cents` : 'No reading'}>
             <path className="arc" d={arc(-50, 50)} /><path className="zone" d={arc(-4, 4)} />
@@ -101,7 +101,7 @@ export function Tuner() {
       </div>
       {mode === 'mic' && <p className="hint">{locked === null ? 'Finds the string for you. Tap a string to lock onto it.' : 'Locked to one string. Tap it again to unlock.'}</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <Seg label="Tuning method" value={mode} options={[{ id: 'mic', name: 'Microphone' }, { id: 'tones', name: 'Reference tones' }]} onChange={m => { quiet(); setMode(m) }} />
+      <Seg start label="Tuning method" value={mode} options={[{ id: 'mic', name: 'Microphone' }, { id: 'tones', name: 'Reference tones' }]} onChange={m => { quiet(); setMode(m) }} />
       {mode === 'mic' && <div className="dock"><button className={mic ? 'big live' : 'big'} disabled={opening} onClick={listen}>{mic ? 'Stop listening' : opening ? 'Opening microphone…' : 'Start tuning'}</button></div>}
 
       {choosing && (

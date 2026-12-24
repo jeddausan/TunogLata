@@ -82,10 +82,10 @@ export function Backing() {
       <div className="nowchord"><strong>{playing && pos?.bar === 0 ? Math.floor(pos.step / 4) + 1 : now?.name ?? '–'}</strong><span>{playing && pos?.bar === 0 ? 'Count-in' : next ? `Next: ${next.name}` : 'Press play and jam along'}</span></div>
       <div className="bars">{bars.map((bar, i) => <div key={i} className={at === i ? 'now' : ''}>{bar.map((c, k) => <span key={k + '-' + nth++}>{c.name}</span>)}</div>)}</div>
       <div className="dock"><button className={playing ? 'big live' : 'big'} disabled={!bars.length} onClick={toggle}>{playing ? 'Stop' : 'Play backing track'}</button></div>
-      <label className="field"><span>Chords, with a | between bars</span><textarea rows={3} spellCheck={false} autoCapitalize="off" value={b.text} onChange={e => change({ text: e.target.value })} /></label>
+      <label className="field new"><span>Chords, with a | between bars</span><textarea rows={3} spellCheck={false} autoCapitalize="off" value={b.text} onChange={e => change({ text: e.target.value })} /></label>
       {bad.length > 0 && <p className="error" role="alert">Can’t read: {bad.join(', ')}. Try names like Am7, F#, Bb or C/E.</p>}
       <div className="btns"><button onClick={() => change({ text: transposeSheet(b.text, -1) })}>Key down</button><button onClick={() => change({ text: transposeSheet(b.text, 1) })}>Key up</button></div>
-      <Pick label="Style" value={b.style} onChange={style => change({ style, bpm: STYLES.find(s => s.id === style)!.bpm })}>{STYLES.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Pick>
+      <Pick start label="Style" value={b.style} onChange={style => change({ style, bpm: STYLES.find(s => s.id === style)!.bpm })}>{STYLES.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Pick>
       <Stepper label="Tempo" unit=" bpm" value={b.bpm} min={40} max={240} step={2} onChange={bpm => change({ bpm })} />
       <h2>Band</h2>
       <Toggle label="Drums" on={b.drums} onChange={drums => change({ drums })} />

@@ -51,7 +51,7 @@ export function Detector() {
         <strong className={chord < 0 ? 'none' : ''}>{chord < 0 ? '–' : chordName(chord, key)}</strong>
         <p>{chord < 0 ? (mic ? 'Listening. Play or play back some chords.' : 'Hold your phone near the music.') : `Notes: ${chordNotes(chord).map(n => spell(n, key)).join(', ')}`}</p>
       </div>
-      <div className="found key">
+      <div className="found key new">
         <span>Key</span>
         <strong className={key ? '' : 'none'}>{key ? keyName(key) : '–'}</strong>
         {key ? <><ScaleNotes k={key} /><p>Could also be {keys!.slice(1).map(keyName).join(' or ')}.</p></> : <p>Needs about 5 seconds of music. It gets surer the longer it listens.</p>}
@@ -60,7 +60,7 @@ export function Detector() {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dock"><button className={mic ? 'big live' : 'big'} onClick={start}>{mic ? 'Stop listening' : 'Listen with the microphone'}</button></div>
       {past.length > 0 && <button className="quiet" onClick={reset}>Start over with a new song</button>}
-      <button className="big alt" onClick={() => go('songs/play')}>Use an audio file instead</button>
+      <button className="big alt new" onClick={() => go('songs/play')}>Use an audio file instead</button>
       <p className="hint">A file gives the best result: you get every chord with its time. Detection is a good guess, not a certainty, so trust your ears on busy songs.</p>
     </section>
   )
