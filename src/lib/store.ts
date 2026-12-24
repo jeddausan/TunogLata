@@ -203,6 +203,6 @@ export function parseBackup(file: string): AppData {
 export async function saveBackup(data: AppData): Promise<boolean> {
   const body = JSON.stringify({ app: 'tunoglata', data }, null, 2)
   const d = new Date()
-  const filename = `tunoglata-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`
+  const filename = `kyvon-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`
   return saveFile(filename, new Blob([body], { type: 'application/json' }))
 }
