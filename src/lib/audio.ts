@@ -1,4 +1,4 @@
-import { inputStream } from './input'
+import { borrowInput } from './input'
 import { Sequencer, barShift, type Click, type MetroConfig, type SoundId } from './rhythm'
 
 let ctx: AudioContext | null = null
@@ -66,7 +66,7 @@ export async function openMic(): Promise<Mic> {
   if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('No microphone access', 'NotSupportedError')
   audioMode('play-and-record')
   const c = audio()
-  const stream = await inputStream()
+  const { stream, giveBack } = await borrowInput()
   const src = c.createMediaStreamSource(stream)
   const analyser = c.createAnalyser()
   analyser.fftSize = 16384
@@ -74,7 +74,8 @@ export async function openMic(): Promise<Mic> {
   src.connect(gain).connect(analyser)
   return {
     gain, analyser, rate: c.sampleRate, stream,
-    close: () => { stream.getTracks().forEach(t => t.stop()); src.disconnect(); audioMode('playback') },
+    // The phone leaves recording mode only when nothing else is still listening.
+    close: () => { src.disconnect(); if (giveBack()) audioMode('playback') },
   }
 }
 

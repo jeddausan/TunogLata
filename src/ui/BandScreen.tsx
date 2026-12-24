@@ -162,11 +162,13 @@ function Main() {
 function Recording() {
   const band = useBand()
   const list = Object.values(band.players)
+  const out = list.filter(p => !p.record).map(p => p.name || 'A member')
   return (
     <div className="card">
       {band.waiting !== null
         ? <><p role="status">Getting the tracks from {band.waiting || 'the others'}…</p><button onClick={band.saveNow}>Save what has arrived</button></>
         : <button className={band.recording ? 'big live' : 'big'} onClick={band.record}>{band.recording ? 'Stop recording' : 'Record everyone'}</button>}
+      {out.length > 0 && <p className="error" role="alert">Not being recorded: {out.join(', ')}. Ask them to switch on “Let the leader record me” before you start.</p>}
       <p className="hint">{list.filter(p => p.record).length} of {list.length} others allow recording. Everyone’s tracks are saved here in Songs, Recorder, and each member also keeps their own.</p>
       <Toggle label="Keep everyone on my sound" on={band.sync} onChange={band.setSync} />
     </div>

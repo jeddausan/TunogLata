@@ -30,6 +30,7 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 - **Launch animation** (`index.html`, `src/main.tsx`): iPhone shows its own still picture first, so the animation waits until the page is visible, plus 450ms when installed. After a self-refresh it is skipped only if it already played. Reduce Motion turns it off on purpose.
 - **Updates:** the page reloads itself for a new version only within 20 seconds of opening and if nothing was touched.
 - **iPhone audio:** sound must start from a tap. The count-in plays and pauses the song during the tap so that it may start later (`unlock` in `src/ui/PlayAlong.tsx`).
+- **One microphone:** phones silence the first stream when a second opens. Always go through `openMic`, which shares one (`borrowInput` in `src/lib/input.ts`).
 - **Click with a song:** mixed into the recording (`src/lib/beats.ts`), not played beside it, so it cannot drift. It assumes four beats to a bar.
 - **YouTube:** plays only in its own player. The app cannot hear it, so there are no chords, key change, bass level or click. Speeds are 50, 75, 100 and 125%. Never download its audio.
 - **Audius:** no key needed. Songs are held in memory only, never saved, and the artist is always credited with a link.
