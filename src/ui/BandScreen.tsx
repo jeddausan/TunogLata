@@ -152,8 +152,13 @@ function Main() {
     <div className="strip main" ref={box}>
       <p className="name">Main</p>
       <small>This device</small>
-      <div className="stereo" role="img" aria-label="Output level, left and right"><span><i className="l" /></span><span><i className="r" /></span></div>
-      <input type="range" className="fader" aria-label="Main volume" min={0} max={100} step={5} value={data.master} onChange={e => set({ master: Number(e.target.value) })} />
+      <div className="chfader">
+        <div className="meter">
+          <div className="stereo" role="img" aria-label="Output level, left and right"><span><i className="l" /></span><span><i className="r" /></span></div>
+          <small>L R</small>
+        </div>
+        <input type="range" className="fader" aria-label="Main volume" min={0} max={100} step={5} value={data.master} onChange={e => set({ master: Number(e.target.value) })} />
+      </div>
       <small><b>{data.master}%</b></small>
     </div>
   )

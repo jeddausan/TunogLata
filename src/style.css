@@ -344,7 +344,8 @@ a.btn { text-decoration: none; } .hint a { color: var(--on-nav); }
 .upright .fretno { display: grid; place-items: center; padding: 0; } .upright .inlay { color: var(--ink); font-weight: 750; }
 
 .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .grow { flex: 1; }
-.head3 { grid-template-columns: auto auto 1fr; gap: 16px; align-items: end; } .head3 > * { display: grid; } .head3 strong { font-size: 18px; font-variant-numeric: tabular-nums; min-width: 72px; white-space: nowrap; } .head3 > :nth-child(2) strong { min-width: 0; } .head3 em { font-style: normal; font-size: 11px; color: var(--dim); } .head3 .count { color: var(--rec); }
+.head3 { grid-template-columns: auto auto 1fr; gap: 16px; align-items: start; }
+.head3:not(.picks) :is(strong, input[type=range]) { height: 24px; line-height: 24px; } .head3 > * { display: grid; } .head3 strong { font-size: 18px; font-variant-numeric: tabular-nums; min-width: 72px; white-space: nowrap; } .head3 > :nth-child(2) strong { min-width: 0; } .head3 em { font-style: normal; font-size: 11px; color: var(--dim); } .head3 .count { color: var(--rec); }
 .picks { grid-template-columns: .8fr 2fr 1.2fr; gap: 8px; } .picks select, .mini select, .presetrow select { padding: 8px; padding-right: 24px; background-position: right 8px center; }
 .track-card { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 16px; border-radius: var(--cr); border-left: 4px solid var(--c); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 22%, var(--card)), color-mix(in srgb, var(--c) 10%, var(--card))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
 .track-card .lane, .vol { grid-column: 1 / -1; } .vol input { flex: 1; } .vol button { padding: 0; min-width: 40px; }
@@ -408,7 +409,8 @@ a.btn { text-decoration: none; } .hint a { color: var(--on-nav); }
 .strip select { width: 100%; }
 .strip fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; justify-items: center; border: 0; padding: 0; margin: 0; min-width: 0; }
 .strip fieldset > :is(.chfader, small) { grid-column: 1 / -1; }
-.strip fieldset button { width: 100%; padding: 8px; font-size: 12px; }
+.strip fieldset button { width: 100%; padding: 8px; font-size: 12px; background: var(--raise); }
+.strip fieldset button[aria-pressed=true] { background: var(--sel); }
 /* Controls the leader may not touch are faded; the meter stays bright. */
 .strip.locked fieldset { pointer-events: none; }
 .strip.locked fieldset > :not(.chfader), .strip.locked .fader { opacity: .45; }
@@ -431,8 +433,11 @@ input[type=range].fader::-webkit-slider-runnable-track { width: 8px; height: 100
 input[type=range].fader::-moz-range-track { width: 8px; border-radius: 8px; background: var(--line); }
 input[type=range].fader::-webkit-slider-thumb { width: 32px; height: 16px; margin: 0; transform: translateX(-12px); border-radius: 8px; border: 0; background: var(--ink); }
 input[type=range].fader::-moz-range-thumb { width: 32px; height: 16px; border-radius: 8px; border: 0; background: var(--ink); }
-.strip.main .stereo { display: flex; justify-content: center; gap: 8px; flex: 1; min-height: 80px; }
-.stereo span { width: 8px; border-radius: 8px; background: var(--deep); overflow: hidden; }
+/* The main strip ends in the same meter-and-fader row as a member's, so the faders line up. */
+.strip.main .chfader { margin-top: auto; }
+.stereo { display: flex; gap: 8px; }
+.meter .stereo span { width: 8px; }
+.meter .stereo span::after { content: none; }
 .stereo i { display: block; height: 100%; background: var(--good); transform-origin: bottom; }
 .stereo .l { transform: scaleY(var(--left, 0)); } .stereo .r { transform: scaleY(var(--right, 0)); }
 .mixer .strip:not(.main) { flex: 1 0 152px; }
