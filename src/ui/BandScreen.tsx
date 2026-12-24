@@ -190,7 +190,7 @@ function Connect({ first }: { first?: boolean }) {
       <label className="field"><span>Your name in the band</span><input value={data.player} maxLength={30} placeholder="Ana" onChange={e => set({ player: e.target.value })} /></label>
       {!band.role ? <>
         <p>Connect other devices to share the click, the song on screen, sound settings and recording.</p>
-        <button disabled={band.busy} onClick={band.start}>Start a band</button>
+        <button className="big" disabled={band.busy} onClick={band.start}>Start a band</button>
         <form className="searchbar" onSubmit={e => { e.preventDefault(); if (typed.length === 6) band.join(typed) }}>
           <input inputMode="numeric" aria-label="6-digit code" placeholder="6-digit code" value={typed} onChange={e => setTyped(e.target.value.replace(/\D/g, '').slice(0, 6))} />
           <button className="alt" disabled={band.busy || typed.length !== 6}>Join</button>

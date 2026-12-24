@@ -26,10 +26,12 @@ export function Editor({ tracks, length, range, onRange, onSound, onTrack, onPla
   const preset = Object.entries(SOUNDS).find(([, s]) => Object.entries(s).every(([k, v]) => (t?.[k as keyof typeof s] ?? (k === 'lowcut' ? false : 0)) === v))?.[0]
   return (
     <div className="card editor">
+      <strong>Edit recording</strong>
       <Pick label="What to edit" value={one?.id ?? 'all'} onChange={setWhich}>
         {tracks.length > 1 && <option value="all">All tracks</option>}
         {tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
       </Pick>
+      <h3>Cut and fade</h3>
       <Slider label="From" unit="s" min={0} max={max} step={0.1} value={from} onChange={v => onRange({ from: Math.round(v * 10) / 10, to: Math.max(to, v) })} />
       <Slider label="To" unit="s" min={0} max={max} step={0.1} value={to} onChange={v => onRange({ from: Math.min(from, v), to: Math.round(v * 10) / 10 })} />
       <p className="hint">Chosen part: {stamp(from)} to {stamp(to)}</p>
