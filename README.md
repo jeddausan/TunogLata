@@ -17,7 +17,7 @@ Every push to `main` tests, builds and publishes the site through `.github/workf
 
 ## Install
 
-- **Android:** open the site in Chrome, then menu > Install app.
+- **Android:** open the site in Chrome and tap Install at the top, or menu > Install app.
 - **iPhone:** open the site in Safari, then Share > Add to Home Screen.
 
 ## Data

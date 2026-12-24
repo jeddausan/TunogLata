@@ -84,7 +84,7 @@ export function App() {
   const sub = here.subs ? subs[page] : ''
   return (
     <StoreContext.Provider value={{ data, set, say, go }}>
-      <header className="top"><svg className="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 8v16c0 3 5 5 11 5s11-2 11-5V8z" fill="#f7860f" /><ellipse cx="16" cy="8" rx="11" ry="4.500" fill="#14213d" /><path d="M12 17v7M16 17.500v7M20 17v7" stroke="#14213d" strokeWidth="2" strokeLinecap="round" /></svg><h1>TunogLata</h1>{ticking && page !== 'metronome' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}<button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></svg></button></header>
+      <header className="top"><img className="logo" src="./mark.png" alt="" /><h1>Tunog<span>Lata</span></h1>{ticking && page !== 'metronome' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></svg></button></header>
       <main>
         {here.subs && <div className="subnav"><Seg label={here.name} value={sub} options={here.subs} onChange={s => go(`${page}/${s}`)} /></div>}
         {page === 'tuner' && <Tuner />}

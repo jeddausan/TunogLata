@@ -24,6 +24,8 @@ export function Groove() {
   useWakeLock(playing)
   const stop = useRef(() => { run.current?.stop(); run.current = null; setPlaying(false); setStep(-1) }).current
   useEffect(() => () => { stop(); release(stop) }, [stop])
+  // Shows the style in use until you change the pattern.
+  const style = STYLES.find(x => JSON.stringify(x.groove) === JSON.stringify(g.data))?.id ?? 'own'
   const toggle = () => {
     if (playing) return stop()
     takeOver(stop)
@@ -52,8 +54,10 @@ export function Groove() {
 
   return (
     <section className="page">
-      <h2>Start from a style</h2>
-      <div className="chips">{STYLES.map(s => <button key={s.id} onClick={() => set(d => ({ groove: { ...d.groove, bpm: s.bpm, data: s.groove } }))}>{s.name}</button>)}</div>
+      <Pick label="Start from a style" value={style} onChange={id => { const st = STYLES.find(x => x.id === id); if (st) set(d => ({ groove: { ...d.groove, bpm: st.bpm, data: st.groove } })) }}>
+        {style === 'own' && <option value="own">My own groove</option>}
+        {STYLES.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+      </Pick>
       <Seg start label="Part of the bar" value={from} options={[{ id: 0, name: 'Beats 1 and 2' }, { id: 8, name: 'Beats 3 and 4' }]} onChange={setFrom} />
         <div className="grid">
           {ROWS.map(r => <div className="gridrow" key={r.id}><span>{r.name}</span>{Array.from({ length: 8 }, (_, k) => from + k).map(i =>

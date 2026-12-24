@@ -5,6 +5,14 @@ import { App } from './App'
 
 createRoot(document.getElementById('root')!).render(<App />)
 
+// Splash screen: stay long enough to be seen, and leave at once on a tap.
+const splash = document.getElementById('splash')
+if (splash) {
+  const leave = () => { splash.classList.add('done'); setTimeout(() => splash.remove(), 320) }
+  splash.addEventListener('pointerdown', leave, { once: true })
+  setTimeout(leave, Math.max(0, 1300 - performance.now()))
+}
+
 // Offline use. Skipped inside previews that do not allow it.
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !(window as any).claude) {
   // Show a new version straight away if it arrives just after opening. Later than that, wait for the
