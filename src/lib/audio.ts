@@ -1,3 +1,4 @@
+import { inputStream } from './input'
 import { Sequencer, type Click, type MetroConfig, type SoundId } from './rhythm'
 
 let ctx: AudioContext | null = null
@@ -65,10 +66,7 @@ export async function openMic(): Promise<Mic> {
   if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('No microphone access', 'NotSupportedError')
   audioMode('play-and-record')
   const c = audio()
-  // Voice processing would filter out low bass notes, so ask for the raw signal.
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-  })
+  const stream = await inputStream()
   const src = c.createMediaStreamSource(stream)
   const analyser = c.createAnalyser()
   analyser.fftSize = 16384

@@ -24,7 +24,7 @@ Every push to `main` tests, builds and publishes the site through `.github/workf
 
 ## Data
 
-There is no account or server. Everything stays on the device. Settings also changes the accent color. Settings > Save backup exports everything except recordings and audio files. Once a recording or song is saved, the app asks the browser not to clear it when space runs low; Settings > Storage shows whether it agreed.
+There is no account or server. Everything stays on the device. Settings also changes the accent color, and picks which input to listen to (a cable or audio interface). Settings > Save backup exports everything except recordings and audio files. Once a recording or song is saved, the app asks the browser not to clear it when space runs low; Settings > Storage shows whether it agreed.
 
 ## Development
 

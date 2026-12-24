@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { ORANGE_HUE } from '../lib/accent'
 import { projects, takes, tracks } from '../lib/files'
+import { inputStream, listInputs } from '../lib/input'
 import { protect, sizeText, storageInfo, worthKeeping } from '../lib/storage'
 import { parseBackup, saveBackup } from '../lib/store'
-import { Sheet, Stepper, Toggle, useStore } from './kit'
+import { Pick, Sheet, Stepper, Toggle, useStore } from './kit'
 
 declare const __VERSION__: string
 
@@ -14,6 +15,19 @@ export function Settings({ onClose, install }: { onClose: () => void; install: (
   const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone
   const ios = /iPhone|iPad/.test(navigator.userAgent)
   const [space, setSpace] = useState<Awaited<ReturnType<typeof storageInfo>>>(null)
+  const [inputs, setInputs] = useState<{ id: string; name: string }[]>([])
+  const [micBlocked, setMicBlocked] = useState(false)
+  const readInputs = () => listInputs().then(setInputs, () => {})
+  useEffect(() => {
+    void readInputs()
+    const media = navigator.mediaDevices
+    media?.addEventListener?.('devicechange', readInputs)
+    return () => media?.removeEventListener?.('devicechange', readInputs)
+  }, [])
+  const showInputs = async () => {
+    setMicBlocked(false)
+    try { (await inputStream()).getTracks().forEach(t => t.stop()); await readInputs() } catch { setMicBlocked(true) }
+  }
   useEffect(() => {
     let open = true
     const read = async () => { const info = await storageInfo(); if (open) setSpace(info) }
@@ -32,6 +46,14 @@ export function Settings({ onClose, install }: { onClose: () => void; install: (
       <div className="group"><h3>Sound and neck</h3>
         <Stepper label="Concert pitch (A)" unit=" Hz" value={data.a4} min={415} max={466} onChange={a4 => set({ a4 })} />
         <Toggle label="Left-handed neck" on={data.lefty} onChange={lefty => set({ lefty })} /></div>
+      <div className="group"><h3>Instrument input</h3>
+        <p>Plug in your instrument with a cable or audio interface, then pick it here.</p>
+        {inputs.length ? <Pick label="Listen to" value={inputs.some(i => i.id === data.input) ? data.input : ''} onChange={input => set({ input })}>
+          <option value="">Device default</option>
+          {inputs.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
+        </Pick> : <button onClick={() => void showInputs()}>Show my inputs</button>}
+        {data.input && inputs.length > 0 && !inputs.some(i => i.id === data.input) && <p className="hint">The input you chose isn’t plugged in, so the default is used.</p>}
+        {micBlocked && <p className="error" role="alert">The microphone is blocked. Allow it in your browser’s site settings, then try again.</p>}</div>
       <div className="group"><h3>Color</h3>
         <label className="slide hue"><span>Accent color</span><input type="range" aria-label="Accent color" min={0} max={359} value={data.accent ?? ORANGE_HUE} onChange={e => set({ accent: Number(e.target.value) })} /></label>
         {data.accent !== null && <button onClick={() => set({ accent: null })}>Back to orange</button>}</div>
