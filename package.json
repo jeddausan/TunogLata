@@ -1,6 +1,6 @@
 {
   "name": "tunoglata",
-  "version": "2.26.2",
+  "version": "2.26.3",
   "description": "Practice toolkit for bass players and other musicians",
   "scripts": {
     "dev": "vite",

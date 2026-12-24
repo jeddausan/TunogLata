@@ -576,3 +576,5 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 /* Play and record bars sit on solid ground, so nothing shows through between the buttons. */
 .dock:is(.transport, .transport2) { padding-top: 16px; }
 .dock:is(.transport, .transport2)::before { background: var(--bg); border-top: 1px solid var(--line); }
+/* The words in an empty track start clear of the position line. */
+.lane span { padding-left: 8px; }
