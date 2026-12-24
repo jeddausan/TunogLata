@@ -23,17 +23,31 @@
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./launch/1125x2436.png">
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="./launch/750x1334.png">
 <style>
-/* Splash screen: in the page itself so it shows before the app has loaded. */
+/* Splash screen: in the page itself so it shows before the app has loaded. The logo is one sprite cut into parts. */
 html { background: #121218; }
-#splash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #121218; transition: opacity .3s ease-out; }
-#splash img { width: 256px; height: auto; animation: pop .3s cubic-bezier(.16, 1, .3, 1) backwards; }
-#splash.done { opacity: 0; pointer-events: none; }
-@keyframes pop { from { transform: scale(.88); } }
-@media (prefers-reduced-motion: reduce) { #splash, #splash img { animation: none; transition: none; } }
+#splash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; }
+#splash .ground { position: absolute; inset: 0; background: #121218; }
+#splash .art { position: relative; width: 256px; height: 282.39px; }
+#splash .art div, #splash i { position: absolute; }
+#splash .art div { transform-origin: 0 0; }
+#splash i { background: url(./splash.png) no-repeat; background-size: 222.57px 312.74px; animation-delay: var(--d); }
+/* Until the pictures are ready only the headphones show, as on the phone's own launch screen. */
+#splash i:not(.can) { opacity: 0; }
+#splash.go i { opacity: 1; animation-duration: .3s; animation-timing-function: cubic-bezier(.16, 1, .3, 1); animation-fill-mode: backwards; }
+#splash.go .can { animation-name: knock; transform-origin: 50% 30%; }
+#splash.go .wave { animation-name: sound, ripple; animation-delay: var(--d), calc(var(--d) + 520ms); }
+#splash.go .l { transform-origin: 130% 20%; } #splash.go .r { transform-origin: -30% 20%; }
+#splash.go .letter { animation-name: rise; } #splash.go .tag { animation-name: rise; }
+@keyframes knock { 35% { transform: scale(1.06) rotate(-2.5deg); } 70% { transform: scale(.985) rotate(1.5deg); } }
+@keyframes sound { from { transform: scale(.4); opacity: 0; } }
+@keyframes ripple { 40% { transform: scale(1.14); } }
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #splash i { animation: none !important; } }
 </style>
 </head>
 <body>
-<div id="splash"><img src="./logo.png" width="582" height="642" alt="TunogLata, for musicians"></div>
+<div id="splash" role="img" aria-label="TunogLata, for musicians"><div class="ground"></div><div class="art"><div class="mark" style="left:1.32px;top:0.88px;width:253.36px;height:204.54px"><i class="can" style="left:15.4px;top:0px;width:222.57px;height:204.54px;background-position:0px 0px;--d:0ms"></i><i class="wave l" style="left:19.79px;top:145.59px;width:18.47px;height:32.55px;background-position:0px -205.42px;--d:180ms"></i><i class="wave r" style="left:215.09px;top:145.59px;width:18.47px;height:32.55px;background-position:-19.35px -205.42px;--d:180ms"></i><i class="wave l" style="left:10.12px;top:141.2px;width:23.75px;height:46.19px;background-position:-38.71px -205.42px;--d:240ms"></i><i class="wave r" style="left:219.49px;top:141.2px;width:23.75px;height:46.19px;background-position:-63.34px -205.42px;--d:240ms"></i><i class="wave l" style="left:0px;top:136.36px;width:29.47px;height:60.26px;background-position:-87.97px -205.42px;--d:300ms"></i><i class="wave r" style="left:223.89px;top:136.36px;width:29.47px;height:60.26px;background-position:-118.32px -205.42px;--d:300ms"></i></div><div class="word" style="left:7.92px;top:219.49px;width:239.73px;height:43.99px"><i class="letter" style="left:0px;top:0.44px;width:26.83px;height:34.31px;background-position:-148.67px -205.42px;--d:360ms"></i><i class="letter" style="left:27.27px;top:9.24px;width:23.31px;height:25.95px;background-position:-176.38px -205.42px;--d:390ms"></i><i class="letter" style="left:55.86px;top:8.36px;width:23.31px;height:26.39px;background-position:0px -266.56px;--d:420ms"></i><i class="letter" style="left:82.69px;top:8.36px;width:26.39px;height:26.83px;background-position:-24.19px -266.56px;--d:450ms"></i><i class="letter" style="left:111.29px;top:8.36px;width:26.39px;height:35.63px;background-position:-51.46px -266.56px;--d:480ms"></i><i class="letter" style="left:142.52px;top:0px;width:21.99px;height:34.75px;background-position:-78.74px -266.56px;--d:510ms"></i><i class="letter" style="left:165.39px;top:7.92px;width:27.27px;height:27.71px;background-position:-101.61px -266.56px;--d:540ms"></i><i class="letter" style="left:193.98px;top:1.76px;width:17.59px;height:33.87px;background-position:-129.76px -266.56px;--d:570ms"></i><i class="letter" style="left:212.45px;top:8.36px;width:27.27px;height:27.27px;background-position:-148.23px -266.56px;--d:600ms"></i></div><div class="line" style="left:66.86px;top:269.2px;width:122.72px;height:9.68px"><i class="tag" style="left:0px;top:0px;width:122.72px;height:9.68px;background-position:0px -303.07px;--d:660ms"></i></div></div></div>
+<script>(() => { const s = document.getElementById("splash"), root = document.documentElement; if (sessionStorage.getItem("quiet")) { sessionStorage.removeItem("quiet"); s.remove(); return } root.classList.add("booting"); if (navigator.standalone) s.querySelector(".art").style.marginTop = innerHeight - screen.height + "px"; const p = new Image(); p.src = "./splash.png"; const go = () => { if (!s.dataset.t) { s.dataset.t = performance.now(); s.classList.add("go") } }; (p.decode ? p.decode() : Promise.resolve()).then(go, go); setTimeout(go, 1500) })()</script>
 <div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>

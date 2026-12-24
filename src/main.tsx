@@ -11,12 +11,37 @@ document.addEventListener('touchstart', () => {}, { passive: true })
 // Text fields are smaller than 16px, which makes iPhones zoom in on every tap. Pinch zoom still works there.
 if (/iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) document.querySelector('meta[name=viewport]')!.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1')
 
-// Splash screen: stay long enough to be seen, and leave at once on a tap.
+// Splash screen. Its logo is a shared element: it flies up and becomes the logo in the header.
 const splash = document.getElementById('splash')
 if (splash) {
-  const leave = () => { splash.classList.add('done'); setTimeout(() => splash.remove(), 320) }
-  splash.addEventListener('pointerdown', leave, { once: true })
-  setTimeout(leave, Math.max(0, 1300 - performance.now()))
+  const root = document.documentElement, EASE = 'cubic-bezier(.16, 1, .3, 1)', calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let left = false
+  const leave = () => {
+    if (left) return
+    left = true
+    const part = (c: string) => splash.querySelector<HTMLElement>(c)!, logo = document.querySelector('.top .logo'), title = document.querySelector<HTMLElement>('.top h1')
+    const fade = (el: Element, ms: number) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'forwards' })
+    // The screen behind starts arriving while the logo is on its way.
+    splash.style.pointerEvents = 'none'
+    root.classList.replace('booting', 'landing')
+    fade(part('.ground'), 300); fade(part('.line'), 200)
+    const end = () => { root.classList.remove('landing'); splash.remove() }
+    if (calm || !logo || !title) { fade(splash, 300).finished.then(end, end); return }
+    const mark = part('.mark'), word = part('.word')
+    const fly = (el: HTMLElement, x: number, y: number, k: number) => { const r = el.getBoundingClientRect(); return el.animate([{ transform: 'none' }, { transform: `translate(${x - r.left}px, ${y - r.top}px) scale(${k})` }], { duration: 300, easing: EASE, fill: 'forwards' }) }
+    const to = logo.getBoundingClientRect()
+    fly(mark, to.left, to.top, to.width / mark.offsetWidth)
+    // Line the drawn name up with the header's lettering: same width, same baseline.
+    const text = document.createRange()
+    text.selectNodeContents(title)
+    const t = text.getBoundingClientRect(), size = parseFloat(getComputedStyle(title).fontSize), k = t.width / word.offsetWidth
+    const letter = word.querySelector<HTMLElement>('.letter')!, base = (letter.offsetTop + letter.offsetHeight) * k
+    fly(word, t.left, t.top + t.height / 2 + size * 0.36 - base, k).finished.then(end, end)
+  }
+  splash.addEventListener('pointerdown', leave)
+  // About a second from the moment the animation could start, however long the pictures took.
+  const wait = () => { const t = Number(splash.dataset.t); if (t) setTimeout(leave, Math.max(0, t + 1250 - performance.now())); else setTimeout(wait, 50) }
+  wait()
 }
 
 // Offline use. Skipped inside previews that do not allow it.
@@ -26,6 +51,6 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !(window as any).cla
   const hadVersion = !!navigator.serviceWorker.controller
   let touched = false
   addEventListener('pointerdown', () => { touched = true }, { once: true })
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadVersion && !touched && performance.now() < 20000) location.reload() })
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadVersion && !touched && performance.now() < 20000) { try { sessionStorage.setItem('quiet', '1') } catch { /* the splash plays again */ } location.reload() } })
   navigator.serviceWorker.register('./sw.js').catch(() => {})
 }

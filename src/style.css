@@ -134,6 +134,9 @@ dialog.leaving { transform: scale(.96); }
 :is(.page, .sheet, .group) > :nth-child(8) { animation-delay: 175ms; }
 :is(.page, .sheet, .group) > :nth-child(n+9) { animation-delay: 200ms; }
 .toast { animation: show .2s ease-out; }
+/* While the splash plays, the first screen waits, and the header leaves room for the arriving logo. */
+.booting .page > * { animation-play-state: paused !important; }
+:is(.booting, .landing) :is(.top .logo, .top h1) { opacity: 0; }
 dialog::backdrop { background: var(--veil); backdrop-filter: blur(4px); }
 @media (min-width: 700px) { dialog:not(.menu) { margin: auto; border-radius: 24px; } }
 .sheet { display: grid; gap: 8px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
