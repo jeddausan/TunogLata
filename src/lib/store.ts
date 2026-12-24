@@ -26,6 +26,8 @@ export interface AppData {
   goal: number
   log: Record<string, number>
   best: Record<string, number>
+  /** Milliseconds sound takes to leave the speaker and reach the app, or null before the timing check. */
+  delay: number | null
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
@@ -34,7 +36,7 @@ export const DEFAULTS: AppData = { version: 1, a4: 440, tuningId: 'bass4', custo
   lefty: false,
   groove: { bpm: STYLES[2].bpm, root: 4, data: STYLES[2].groove }, grooves: [],
   backing: { text: '| Am | F | C | G |', style: 'pop', bpm: 100, bass: false, drums: true, keys: true }, backings: [],
-  songs: [], setlists: [], goal: 20, log: {}, best: {},
+  songs: [], setlists: [], goal: 20, log: {}, best: {}, delay: null,
 }
 
 const num = (v: unknown, lo: number, hi: number, d: number) =>
@@ -71,7 +73,7 @@ function cleanGroove(g: any): { bpm: number; root: number; data: Groove } {
 }
 function cleanBacking(b: any): BackingSetup {
   return {
-    text: typeof b?.text === 'string' ? b.text.slice(0, 2000) : DEFAULTS.backing.text,
+    text: typeof b?.text === 'string' ? b.text.slice(0, 6000) : DEFAULTS.backing.text,
     style: STYLES.find(s => s.id === b?.style)?.id ?? 'pop', bpm: num(b?.bpm, 40, 240, 100),
     bass: b?.bass === true, drums: b?.drums !== false, keys: b?.keys !== false,
   }
@@ -104,6 +106,7 @@ export function clean(raw: any): AppData {
     goal: num(raw.goal, 5, 240, 20),
     log: numbers(raw.log, k => /^\d{4}-\d\d-\d\d$/.test(k)),
     best: numbers(raw.best, k => /^[a-z-]{1,30}$/.test(k)),
+    delay: typeof raw.delay === 'number' && raw.delay >= 0 && raw.delay <= 700 ? raw.delay : null,
   }
 }
 

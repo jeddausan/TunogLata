@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { audio, audioMode, release, takeOver } from '../lib/audio'
 import { FILE_RATE, analyse, chordName, chordNotes, keyName, spell, type Analysis } from '../lib/harmony'
+import { findTempo, toBars } from '../lib/arrange'
 import { pitchShift, wav } from '../lib/shift'
 import { tracks, type Track } from '../lib/files'
-import { newId } from '../lib/store'
+import { DEFAULTS, newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
 import { Delete, Seg, Stepper, Toggle, clock, useFrame, useStore } from './kit'
 import { ScaleNotes } from './Detector'
@@ -19,7 +20,7 @@ async function mono(buf: AudioBuffer): Promise<Float32Array> {
 }
 
 export function PlayAlong() {
-  const { set, say } = useStore()
+  const { data, set, say, go } = useStore()
   const [list, setList] = useState<Track[]>([])
   const [track, setTrack] = useState<Track | null>(null)
   const [src, setSrc] = useState('')
@@ -35,6 +36,7 @@ export function PlayAlong() {
   const [loop, setLoop] = useState(true)
   const [busy, setBusy] = useState<{ what: string; p: number } | null>(null)
   const [found, setFound] = useState<Analysis | null>(null)
+  const [tempo, setTempo] = useState(100)
   const [error, setError] = useState('')
   const el = useRef<HTMLAudioElement>(null)
   const nodes = useRef<{ shelf: BiquadFilterNode; low: BiquadFilterNode; gain: GainNode } | null>(null)
@@ -91,7 +93,7 @@ export function PlayAlong() {
     catch { if (!off()) setError('This file can’t be read. Try an MP3, M4A or WAV file.') }
     if (!off()) setBusy(null)
   }
-  const detect = () => work('Finding the key and chords', async (buf, step, off) => { const r = await analyse(await mono(buf), FILE_RATE, step, off); if (r) setFound(r) })
+  const detect = () => work('Finding the key and chords', async (buf, step, off) => { const x = await mono(buf), r = await analyse(x, FILE_RATE, step, off); if (r) { setTempo(findTempo(x, FILE_RATE)); setFound(r) } })
   const applyKey = () => {
     const t = el.current!.currentTime
     const swap = (blob: Blob) => { const was = !el.current!.paused; el.current!.pause(); setSrc(URL.createObjectURL(blob)); setShift(want); const p = el.current!; p.addEventListener('loadedmetadata', () => { p.currentTime = t; if (was) void p.play() }, { once: true }) }
@@ -109,6 +111,20 @@ export function PlayAlong() {
   const idx = found ? found.segments.findIndex(s => time >= s.start && time < s.end) : -1
   const seg = idx >= 0 ? found!.segments[idx] : null
   useEffect(() => { const r = rowRef.current; if (playing && r) { const box = r.parentElement!; box.scrollTo({ top: r.offsetTop - box.clientHeight / 2, behavior: 'smooth' }) } }, [idx, playing])
+  const looped = a !== null && z !== null
+  const toBacking = () => {
+    const part = looped ? found!.segments.filter(s => s.end > a + 0.1 && s.start < z - 0.1).map(s => ({ ...s, start: Math.max(a, s.start), end: Math.min(z, s.end) })) : found!.segments
+    const text = toBars(part, tempo, c => chordName(moved(c), key).replace('♭', 'b').replace('♯', '#'))
+    if (!text) return say('There are no chords in this part')
+    const setup = { ...data.backing, text, bpm: Math.min(240, Math.max(40, Math.round((tempo * speed) / 100))), bass: false, drums: true, keys: true }
+    set(d => {
+      // Keep what was in Backing if it was never saved.
+      const known = d.backings.some(b => b.setup.text === d.backing.text) || d.backing.text === DEFAULTS.backing.text
+      const kept = known ? d.backings : [...d.backings.filter(b => b.id !== 'before'), { id: 'before', name: 'Before your last song', setup: d.backing }]
+      return { backing: setup, backings: [...kept, { id: newId(), name: track!.name.slice(0, 60) + (looped ? ' (loop)' : ''), setup }] }
+    })
+    say('Loaded and saved in Backing'); go('jam/backing')
+  }
   const toSongbook = () => {
     const names = found!.segments.filter(s => s.chord >= 0 && s.end - s.start > 0.6).map(s => `${clock(s.start)}  ${chordName(moved(s.chord), key).replace('♭', 'b').replace('♯', '#')}`)
     set(d => ({ songs: [...d.songs, { id: newId(), title: track!.name.slice(0, 80), artist: '', bpm: 0, shift: 0, body: `${key ? `Key: ${keyName(key).replace('♭', 'b').replace('♯', '#')}\n\n` : ''}${names.join('\n')}` }] }))
@@ -149,6 +165,8 @@ export function PlayAlong() {
             <p>{found.sure ? 'Clear result.' : `Close call. It could also be ${found.others.map(k => keyName({ ...k, root: (k.root + shift + 12) % 12 })).join(' or ')}.`}{Math.abs(found.cents) > 12 ? ` The recording is ${Math.abs(found.cents)} cents ${found.cents < 0 ? 'below' : 'above'} standard tuning.` : ''}</p></div>
           <p className="hint">Tap a chord to jump to it.</p>
           <div className="timeline">{found.segments.map((s, i) => <button key={i} ref={i === idx ? rowRef : undefined} aria-current={i === idx} onClick={() => seek(s.start + 0.01)}><span>{clock(s.start)}</span><strong>{s.chord < 0 ? '–' : chordName(moved(s.chord), key)}</strong></button>)}</div>
+          <button className="big new" onClick={toBacking}>{looped ? 'Jam over the loop’s chords' : 'Jam over these chords'}</button>
+          <p className="hint">Makes a backing track at about {Math.round((tempo * speed) / 100)} bpm. Set a loop first to use only that part.</p>
           <button className="quiet" onClick={toSongbook}>Copy these chords to the songbook</button>
         </>}
       </>}

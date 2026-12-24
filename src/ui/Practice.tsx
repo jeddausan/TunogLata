@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { EAR_LEVELS, EXERCISES, INTERVAL_NAMES, dayKey, streak, type Exercise } from '../lib/practice'
 import { tab } from '../lib/theory'
 import { NOTE_NAMES } from '../lib/music'
-import { audio, release, startSteps, takeOver } from '../lib/audio'
+import { audio, capture, micProblem, openMic, release, startSteps, takeOver, type Capture, type Mic } from '../lib/audio'
+import { findNotes, judge, percent, type Judged, type Mark } from '../lib/notes'
+import { checkTiming } from '../lib/timing'
 import { bass, channel, drum, mix, pluck } from '../lib/synth'
 import { useWakeLock } from '../lib/wake'
 import { Pick, Seg, Stepper, Toggle, clock, useFrame, useStore } from './kit'
@@ -36,45 +38,113 @@ export function Exercises() {
   return <section className="page">{EXERCISES.map(e => <div key={e.id} className="ex"><button className="rowmain" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? '' : e.id)}><strong>{e.name}</strong><span>{e.bpm} bpm to start</span></button>{open === e.id && <Player ex={e} />}</div>)}<p className="hint">Tabs are for a 4-string bass in standard tuning. On a 5-string, start from your E string.</p></section>
 }
 
+const SIGN: Record<Mark, string> = { right: '✓', early: '‹', late: '›', wrong: '×', missed: '–' }
+
+/** Column of a note in a row of tab: the string name, bar lines and two-digit frets all take space. */
+const column = (part: Exercise['notes'], i: number) => 2 + part.slice(0, i).reduce((w, n, k) => w + (n && n[1] > 9 ? 3 : 2) + ((k + 1) % 8 === 0 ? 1 : 0), 0)
+
 function Player({ ex }: { ex: Exercise }) {
+  const { data, set } = useStore()
   const [bpm, setBpm] = useState(ex.bpm)
   const [note, setNote] = useState(true)
+  const [score, setScore] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [at, setAt] = useState(-1)
+  const [marks, setMarks] = useState<(Judged | null)[]>([])
+  const [done, setDone] = useState(false)
+  const [status, setStatus] = useState<'' | 'mic' | 'timing'>('')
+  const [error, setError] = useState('')
+  const [rough, setRough] = useState(false)
   const live = useRef({ bpm, note })
   live.current = { bpm, note }
   const run = useRef<ReturnType<typeof startSteps> | null>(null)
+  const ear = useRef<{ mic: Mic; cap: Capture; bars: number[]; tempo: number; next: number; all: (Judged | null)[] } | null>(null)
+  const alive = useRef(true)
   useWakeLock(playing)
-  const stop = useRef(() => { run.current?.stop(); run.current = null; setPlaying(false); setAt(-1) }).current
-  useEffect(() => () => { stop(); release(stop) }, [stop])
+  const stop = useRef(() => { run.current?.stop(); run.current = null; ear.current?.cap.close(); ear.current?.mic.close(); ear.current = null; if (alive.current) { setPlaying(false); setAt(-1) } }).current
+  useEffect(() => { alive.current = true; return () => { alive.current = false; stop(); release(stop) } }, [stop])
   const bars = ex.notes.length / 8
-  const toggle = () => {
-    if (playing) return stop()
-    takeOver(stop)
+
+  const begin = () => {
     const out = channel()
     const r = startSteps(() => live.current.bpm, (bar, s, t0) => {
       const b = run.current?.tempo() ?? live.current.bpm, t = t0 + (s * 15) / b
+      const e = ear.current
+      if (e && bar > bars) return
+      if (e && bar > 0 && s === 0) { e.bars[bar - 1] = t0; e.tempo = b }
       if (s % 4 === 0) drum(bar === 0 ? 'clap' : 'hat', t, out)
       if (bar === 0 || s % 2 || !live.current.note) return
       const n = ex.notes[((bar - 1) % bars) * 8 + s / 2]
       if (n) bass(28 + n[0] * 5 + n[1], t, 27 / b, out)
-    })
+    }, ear.current ? 'keep' : 'playback')
     run.current = { ...r, stop: () => { r.stop(); out.gain.setTargetAtTime(0, audio().currentTime, 0.02); setTimeout(() => out.disconnect(), 200) } }
     setPlaying(true)
   }
-  useFrame(playing, () => { const p = run.current?.at(); if (p) { const i = p.bar === 0 ? -1 : ((p.bar - 1) % bars) * 8 + (p.step >> 1); if (i !== at) setAt(i) } })
+  const timing = async () => {
+    setError(''); takeOver(stop); stop(); setStatus('timing')
+    const r = await checkTiming()
+    if (!alive.current) return false
+    setStatus('')
+    if ('problem' in r) { setError(r.problem); return false }
+    set({ delay: r.ms }); setRough(false)
+    return true
+  }
+  const toggle = async () => {
+    if (playing) return stop()
+    takeOver(stop); setError(''); setMarks([]); setDone(false)
+    if (!score) return begin()
+    if (data.delay === null && !rough && !(await timing())) return
+    setStatus('mic')
+    try {
+      const mic = await openMic(), cap = await capture(mic)
+      if (!alive.current) { cap.close(); mic.close(); return }
+      ear.current = { mic, cap, bars: [], tempo: bpm, next: 0, all: ex.notes.map(() => null) }
+      setStatus(''); begin()
+    } catch (e) { setStatus(''); setError(micProblem(e)); stop() }
+  }
+  useFrame(playing, () => {
+    const p = run.current?.at()
+    if (p) { const i = p.bar === 0 || (ear.current && p.bar > bars) ? -1 : ((p.bar - 1) % bars) * 8 + (p.step >> 1); if (i !== at) setAt(i) }
+    const e = ear.current
+    if (!e) return
+    const t0 = e.bars[e.next], len = 240 / e.tempo, delay = (data.delay ?? 120) / 1000
+    if (t0 === undefined || e.cap.until() < t0 + len + delay + 0.4) return
+    // One bar has been played: listen back to it and mark each note.
+    const from = t0 - 0.4, heard = findNotes(e.cap.read(from, t0 + len + delay + 0.4), e.cap.rate, data.a4).map(h => ({ ...h, start: h.start + from, end: h.end + from }))
+    const idx = Array.from({ length: 8 }, (_, k) => e.next * 8 + k).filter(k => ex.notes[k])
+    judge(idx.map(k => ({ time: t0 + ((k % 8) * len) / 8, midi: 28 + ex.notes[k]![0] * 5 + ex.notes[k]![1] })), heard, delay).forEach((m, k) => { e.all[idx[k]] = m })
+    e.cap.drop(t0 + len - 0.5); e.next++
+    setMarks([...e.all])
+    if (e.next === bars) {
+      const pts = percent(e.all.filter(m => m !== null)), id = 'score-' + ex.id
+      if (pts > (data.best[id] ?? 0)) set(d => ({ best: { ...d.best, [id]: pts } }))
+      stop(); release(stop); setDone(true)
+    }
+  })
+  const judged = marks.filter(m => m !== null), count = (m: Mark) => judged.filter(x => x.mark === m).length
+  const timed = judged.filter(m => m.mark === 'right' || m.mark === 'early' || m.mark === 'late')
+  const lean = timed.length ? Math.round(timed.reduce((s, m) => s + m.ms, 0) / timed.length) : 0
+  const best = data.best['score-' + ex.id]
   return (
     <div className="inset">
       <p>{ex.goal}</p>
       {Array.from({ length: Math.ceil(bars / 2) }, (_, k) => {
         const part = ex.notes.slice(k * 16, k * 16 + 16), here = at >= k * 16 && at < k * 16 + 16 ? at - k * 16 : -1
-        // Column of the current note: string name, bar lines and two-digit frets all take space.
-        const col = here < 0 ? 0 : 2 + part.slice(0, here).reduce((w, n, i) => w + (n && n[1] > 9 ? 3 : 2) + ((i + 1) % 8 === 0 ? 1 : 0), 0)
-        return <div className="tabbox" key={k}><pre className="tab">{here >= 0 && <i style={{ left: `${col}ch` }} />}{tab(part)}</pre></div>
+        return <div className="tabbox" key={k}><div className="tab"><pre>{tab(part)}</pre>{here >= 0 && <i style={{ left: `${column(part, here)}ch` }} />}
+          {marks.length > 0 && <div className="marks">{part.map((_, n) => { const m = marks[k * 16 + n]; return m && <b key={n} className={m.mark === 'right' ? '' : 'off'} style={{ left: `${column(part, n)}ch` }}><span aria-hidden="true">{SIGN[m.mark]}</span><em>{`Note ${k * 16 + n + 1}: ${m.mark}`}</em></b> })}</div>}</div></div>
       })}
-      <Stepper label="Tempo" unit=" bpm" value={bpm} min={40} max={200} step={5} onChange={setBpm} />
-      <Toggle label="Hear the bass notes" on={note} onChange={setNote} />
-      <button className={playing ? 'big live' : 'big'} onClick={toggle}>{playing ? 'Stop' : 'Play along'}</button>
+      {marks.length > 0 && <p className="hint">✓ right, ‹ early, › late, × wrong note, – missed</p>}
+      {done && <div className="found" role="status"><span>Your score at {bpm} bpm</span><strong>{percent(judged)}%</strong>
+        <p>{count('right')} right, {count('early')} early, {count('late')} late, {count('wrong')} wrong, {count('missed')} missed.{timed.length > 3 && Math.abs(lean) > 15 ? ` You play about ${Math.abs(lean)} ms ${lean < 0 ? 'ahead of' : 'behind'} the beat.` : ''}</p>
+        <p>{count('missed') > judged.length / 2 ? 'Many notes were not heard. Move the phone closer or turn your amp up.' : `Best: ${Math.max(best ?? 0, percent(judged))}%.`}</p></div>}
+      <Toggle label="Score me with the microphone" on={score} onChange={v => { if (playing) stop(); setScore(v); setNote(!v); setMarks([]); setDone(false); setError('') }} />
+      {score && <p className="hint">Play one pass on your bass after the count-in.{best ? ` Best so far: ${best}%.` : ''} {data.delay === null ? 'The first time, the app plays a few clicks to learn your phone’s sound delay. Keep it out loud and quiet around you.' : `Sound delay: ${data.delay} ms.`}</p>}
+      {score && data.delay !== null && !playing && <button className="quiet" disabled={!!status} onClick={() => void timing()}>{status === 'timing' ? 'Listening to the clicks…' : 'Check the sound delay again'}</button>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {error && score && data.delay === null && !rough && <button className="quiet" onClick={() => { setRough(true); setError('') }}>Skip it and use a rough guess</button>}
+      <Stepper label="Tempo" unit=" bpm" value={bpm} min={40} max={200} step={5} onChange={v => { if (!ear.current) setBpm(v) }} />
+      <Toggle label={score ? 'Hear the bass notes (headphones only)' : 'Hear the bass notes'} on={note} onChange={setNote} />
+      <button className={playing ? 'big live' : 'big'} disabled={!!status} onClick={() => void toggle()}>{playing ? 'Stop' : status === 'timing' ? 'Listening to the clicks…' : status === 'mic' ? 'Opening microphone…' : score ? (done ? 'Try again' : 'Start and score me') : 'Play along'}</button>
     </div>
   )
 }

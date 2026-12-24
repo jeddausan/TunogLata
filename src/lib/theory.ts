@@ -78,7 +78,7 @@ export function isChordLine(line: string) {
   const w = line.trim().split(/\s+/).filter(Boolean)
   return w.some(x => CHORD_WORD.test(x)) && w.every(x => CHORD_WORD.test(x) || /^(\||\|\||%|-|x\d+|\/|N\.?C\.?)$/.test(x))
 }
-export const isTabLine = (line: string) => /^\s*[A-Ga-g]?[#b]?\s*\|?[-\d|hpbrsx/\\~^().\s]*-{2,}/.test(line)
+export const isTabLine = (line: string) => /^\s*[A-Ga-g][#b♯♭]?\s?\|[-\d|hpbrsx/\\~^().\s]+$/.test(line) || /^\s*[A-Ga-g]?[#b]?\s*\|?[-\d|hpbrsx/\\~^().\s]*-{2,}/.test(line)
 
 /** Transposes chords in [brackets] and on chord-only lines, keeping chords lined up over the words. */
 export function transposeSheet(text: string, by: number): string {
@@ -103,11 +103,11 @@ export function transposeSheet(text: string, by: number): string {
   }).join('\n')
 }
 
-/** Tab for a 4-string bass from [string, fret] pairs; string 0 is the low E, null is a rest. */
+/** Tab, by default for a 4-string bass from [string, fret] pairs; string 0 is the low E, null is a rest. */
 export type TabNote = [number, number] | null
-export function tab(notes: TabNote[], perBar = 8): string {
-  const names = ['E', 'A', 'D', 'G']
-  return [3, 2, 1, 0].map(s => names[s] + '|' + notes.map((n, i) => {
+export function tab(notes: TabNote[], perBar = 8, names = ['E', 'A', 'D', 'G']): string {
+  const wide = Math.max(...names.map(n => n.length))
+  return names.map((_, s) => s).reverse().map(s => names[s].padEnd(wide) + '|' + notes.map((n, i) => {
     const wide = notes[i] && notes[i]![1] > 9 ? 3 : 2
     const cell = (n && n[0] === s ? String(n[1]) : '').padEnd(wide, '-')
     return cell + ((i + 1) % perBar === 0 ? '|' : '')

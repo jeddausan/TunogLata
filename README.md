@@ -6,10 +6,10 @@ A practice toolkit for bass players and other musicians. It runs in the browser,
 | --- | --- |
 | Tuner | Microphone tuner and reference tones for 4, 5 and 6-string bass, guitar, ukulele and your own tunings |
 | Metronome | Tap tempo, time signatures, accents, subdivisions, speed trainer, silent bars |
-| Chords | Finds the key and chords live from the microphone |
+| Detect | Finds the key and chords live, and turns a played bassline into tab |
 | Jam | Fretboard explorer, groove builder, backing tracks |
-| Songs | Play along (loop, speed, key change, bass level, chord detection), songbook with setlists and stage mode, recorder |
-| Practice | Timer, streaks, exercises with tabs, fretboard and ear-training games |
+| Songs | Play along (loop, speed, key change, bass level, chord detection, chords to a backing track), songbook with setlists and stage mode, recorder |
+| Practice | Timer, streaks, exercises with tabs and microphone scoring, fretboard and ear-training games |
 
 ## Website
 

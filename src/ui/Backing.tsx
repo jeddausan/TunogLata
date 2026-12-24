@@ -76,11 +76,14 @@ export function Backing() {
   const now = at >= 0 ? chordAt(bars[at], pos!.step) : bars[0]?.[0]
   const next = at >= 0 ? (() => { for (let s = pos!.step; s < 16; s++) if (chordAt(bars[at], s) !== now) return chordAt(bars[at], s); return bars[(at + 1) % bars.length][0] })() : null
   let nth = 0
+  // Long songs scroll inside their own box and follow the music.
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => { const box = list.current, row = box?.children[at] as HTMLElement | undefined; if (row) box!.scrollTo({ top: row.offsetTop - box!.clientHeight / 2 + row.clientHeight / 2, behavior: 'smooth' }) }, [at])
 
   return (
     <section className="page">
       <div className="nowchord"><strong>{playing && pos?.bar === 0 ? Math.floor(pos.step / 4) + 1 : now?.name ?? '–'}</strong><span>{playing && pos?.bar === 0 ? 'Count-in' : next ? `Next: ${next.name}` : 'Press play and jam along'}</span></div>
-      <div className="bars">{bars.map((bar, i) => <div key={i} className={at === i ? 'now' : ''}>{bar.map((c, k) => <span key={k + '-' + nth++}>{c.name}</span>)}</div>)}</div>
+      <div className="bars" ref={list}>{bars.map((bar, i) => <div key={i} className={at === i ? 'now' : ''}>{bar.map((c, k) => <span key={k + '-' + nth++}>{c.name}</span>)}</div>)}</div>
       <div className="dock"><button className={playing ? 'big live' : 'big'} disabled={!bars.length} onClick={toggle}>{playing ? 'Stop' : 'Play backing track'}</button></div>
       <label className="field new"><span>Chords, with a | between bars</span><textarea rows={3} spellCheck={false} autoCapitalize="off" value={b.text} onChange={e => change({ text: e.target.value })} /></label>
       {bad.length > 0 && <p className="error" role="alert">Can’t read: {bad.join(', ')}. Try names like Am7, F#, Bb or C/E.</p>}

@@ -79,6 +79,49 @@ export async function openMic(): Promise<Mic> {
   }
 }
 
+/** Keeps everything the microphone hears, stamped with the audio clock. */
+export interface Capture { rate: number; /** Audio clock time up to which sound has arrived. */ until: () => number; read: (from: number, to: number) => Float32Array; drop: (before: number) => void; close: () => void }
+
+export async function capture(mic: Mic): Promise<Capture> {
+  const c = audio(), rate = c.sampleRate
+  let parts: { at: number; d: Float32Array }[] = []
+  const add = (at: number, d: Float32Array) => { parts.push({ at, d }) }
+  const silent = c.createGain()
+  silent.gain.value = 0
+  silent.connect(c.destination)
+  let node: AudioNode
+  const url = URL.createObjectURL(new Blob([`registerProcessor('tunoglata-capture',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;this.f=0}process(i){const x=i[0][0];if(!this.n)this.f=currentFrame;if(x)this.b.set(x,this.n);this.n+=128;if(this.n===2048){this.port.postMessage({f:this.f,d:this.b},[this.b.buffer]);this.b=new Float32Array(2048);this.n=0}return true}})`], { type: 'text/javascript' }))
+  try {
+    await c.audioWorklet.addModule(url)
+    const w = new AudioWorkletNode(c, 'tunoglata-capture', { channelCount: 1, channelCountMode: 'explicit' })
+    w.port.onmessage = e => add(e.data.f, e.data.d)
+    node = w
+  } catch {
+    // Older browsers.
+    const p = c.createScriptProcessor(2048, 1, 1)
+    p.onaudioprocess = e => add(Math.round(c.currentTime * rate) - 2048, new Float32Array(e.inputBuffer.getChannelData(0)))
+    node = p
+  } finally { URL.revokeObjectURL(url) }
+  mic.analyser.connect(node)
+  node.connect(silent)
+  return {
+    rate,
+    until: () => { const l = parts[parts.length - 1]; return l ? (l.at + l.d.length) / rate : 0 },
+    read(from, to) {
+      const a = Math.round(from * rate), out = new Float32Array(Math.max(0, Math.round(to * rate) - a))
+      for (const p of parts) {
+        const at = p.at - a
+        if (at >= out.length || at + p.d.length <= 0) continue
+        const skip = Math.max(0, -at)
+        out.set(p.d.subarray(skip, Math.min(p.d.length, out.length - at)), at + skip)
+      }
+      return out
+    },
+    drop(before) { const f = before * rate; parts = parts.filter(p => p.at + p.d.length > f) },
+    close() { node.disconnect(); silent.disconnect(); if ('port' in node) (node as AudioWorkletNode).port.onmessage = null; parts = [] },
+  }
+}
+
 // ---- Metronome ----
 
 const LOOKAHEAD = 0.15
@@ -154,8 +197,8 @@ export type Metronome = ReturnType<typeof startMetronome>
  * Calls `play(bar, step, barStart)` for each sixteenth just before it is due. Reads the tempo at every
  * bar line, so a change of speed lands in time. `at` reports the step being heard, for the display.
  */
-export function startSteps(bpm: () => number, play: (bar: number, step: number, barStart: number) => void) {
-  audioMode('playback')
+export function startSteps(bpm: () => number, play: (bar: number, step: number, barStart: number) => void, mode: 'playback' | 'keep' = 'playback') {
+  if (mode === 'playback') audioMode('playback')
   const c = audio()
   let bar = 0, step = 0, start = -1, tempo = bpm()
   let queue: { t: number; bar: number; step: number }[] = []
