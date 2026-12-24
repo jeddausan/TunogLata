@@ -15,7 +15,7 @@ export default defineConfig({
       includeAssets: ['icon-180.png'],
       workbox: { globPatterns: ['**/*.{js,css,html,woff2,png}'], globIgnores: ['launch/**'] },
       manifest: {
-        name: 'KYVON', short_name: 'KYVON',
+        name: 'KLÉVO', short_name: 'KLÉVO',
         description: 'Practice toolkit for bass players: tuner, metronome, chord detector, grooves and more. Works offline.',
         display: 'standalone', start_url: './', scope: './',
         background_color: '#090e1f', theme_color: '#090e1f',

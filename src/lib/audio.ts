@@ -57,8 +57,8 @@ export function micProblem(e: unknown): string {
   const n = (e as DOMException)?.name
   if (n === 'NotFoundError') return 'No microphone was found on this device.'
   if (n === 'NotReadableError') return 'Another app is using the microphone. Close it and try again.'
-  if (n === 'NotSupportedError') return 'This browser gives no microphone access here. Open KYVON in Chrome or Safari at its https address.'
-  if ((window as any).claude) return 'The Claude app does not let this preview use the microphone. Use the KYVON website in Chrome or Safari. Reference tones and audio files still work here.'
+  if (n === 'NotSupportedError') return 'This browser gives no microphone access here. Open KLÉVO in Chrome or Safari at its https address.'
+  if ((window as any).claude) return 'The Claude app does not let this preview use the microphone. Use the KLÉVO website in Chrome or Safari. Reference tones and audio files still work here.'
   return 'The microphone is blocked. Allow it for this site in your browser settings, then try again.'
 }
 

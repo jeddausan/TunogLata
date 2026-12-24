@@ -1,4 +1,4 @@
-# KYVON: notes for Claude
+# KLÉVO: notes for Claude
 
 Installable web app (PWA) for musicians, mainly bass guitarists. Developer: Jed Dausan. The README lists the screens.
 
@@ -7,7 +7,7 @@ Installable web app (PWA) for musicians, mainly bass guitarists. Developer: Jed 
 - Before pushing: `npm test` and `npm run build` (this also type-checks).
 - Jed asked for finished changes to be committed, pushed and published without asking: once tests and build pass, merge into `main`, push, and check that the publish run succeeded. This doesn't cover starting ideas that aren't approved.
 
-The app was called TunogLata. The repository, web address, storage keys, database, backup marker and pairing prefix keep the old name so saved data and old backups still work: don't rename them.
+The app was called TunogLata, then KYVON. The repository, web address, storage keys, database, backup marker and pairing prefix keep the old name so saved data and old backups still work: don't rename them.
 
 ## Stack
 
