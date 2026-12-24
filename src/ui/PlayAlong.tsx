@@ -3,16 +3,19 @@ import { audio, audioMode, release, takeOver } from '../lib/audio'
 import { output } from '../lib/fx'
 import { FILE_RATE, analyse, chordName, chordNotes, keyName, spell, type Analysis } from '../lib/harmony'
 import { findTempo, toBars } from '../lib/arrange'
+import { doubleTime, findBeats, gridBpm, halfTime, mixClick, shiftBar, type Grid } from '../lib/beats'
 import { pitchShift, wav } from '../lib/shift'
 import { tracks, type Track } from '../lib/files'
 import { DEFAULTS, newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
 import { fetchSong, type Find } from '../lib/search'
+import { useDrill } from './Drill'
 import { Search } from './Search'
 import { Video } from './Video'
 import { Delete, Seg, Stepper, Toggle, clock, useFrame, useStore } from './kit'
 import { ScaleNotes } from './Detector'
 
+const SPEEDS = Array.from({ length: 23 }, (_, i) => 40 + i * 5)
 const EQ = [{ id: 'normal', name: 'Normal' }, { id: 'boost', name: 'Boost bass' }, { id: 'cut', name: 'Cut bass' }, { id: 'solo', name: 'Bass only' }] as const
 type Eq = (typeof EQ)[number]['id']
 
@@ -35,9 +38,8 @@ export function PlayAlong() {
   const [shift, setShift] = useState(0)
   const [want, setWant] = useState(0)
   const [eq, setEq] = useState<Eq>('normal')
-  const [a, setA] = useState<number | null>(null)
-  const [z, setZ] = useState<number | null>(null)
-  const [loop, setLoop] = useState(true)
+  const [grid, setGrid] = useState<Grid | null>(null)
+  const [click, setClick] = useState(false)
   const [busy, setBusy] = useState<{ what: string; p: number } | null>(null)
   const [found, setFound] = useState<Analysis | null>(null)
   const [tempo, setTempo] = useState(100)
@@ -45,6 +47,8 @@ export function PlayAlong() {
   const el = useRef<HTMLAudioElement>(null)
   const nodes = useRef<{ shelf: BiquadFilterNode; low: BiquadFilterNode; gain: GainNode } | null>(null)
   const job = useRef(0)
+  /** The song in the chosen key, so the click can change without shifting it again. */
+  const keyed = useRef<{ semi: number; blob: Blob } | null>(null)
   const [find, setFind] = useState<Find | null>(null)
   const [getting, setGetting] = useState<number | null>(null)
   const [lost, setLost] = useState('')
@@ -52,7 +56,8 @@ export function PlayAlong() {
   const rowRef = useRef<HTMLButtonElement>(null)
   useWakeLock(playing)
 
-  const stop = useRef(() => el.current?.pause()).current
+  const stopAll = useRef(() => {})
+  const stop = useRef(() => stopAll.current()).current
   useEffect(() => { tracks.all().then(setList).catch(() => {}); return () => { job.current++; net.current?.abort(); stop(); release(stop) } }, [stop])
   useEffect(() => () => { if (src) URL.revokeObjectURL(src) }, [src])
   useEffect(() => { if (el.current) { el.current.preservesPitch = true; el.current.playbackRate = speed / 100 } }, [speed, src])
@@ -65,7 +70,7 @@ export function PlayAlong() {
   }, [eq, playing])
 
   const load = (t: Track, from: Find | null = null) => {
-    net.current?.abort(); setGetting(null); setLost(''); setFind(from); job.current++; setBusy(null); setError(''); setTrack(t); setSrc(URL.createObjectURL(t.blob)); setTime(0); setA(null); setZ(null); setShift(0); setWant(0); setFound(null)
+    net.current?.abort(); setGetting(null); setLost(''); setFind(from); job.current++; setBusy(null); setError(''); setTrack(t); setSrc(URL.createObjectURL(t.blob)); setTime(0); setGrid(null); setClick(false); keyed.current = null; setShift(0); setWant(0); setFound(null)
   }
   const keep = (f: Find) => set(d => ({ finds: [f, ...d.finds.filter(x => x.id !== f.id)].slice(0, 20) }))
   const openFind = async (f: Find) => {
@@ -86,44 +91,77 @@ export function PlayAlong() {
     load(t)
     try { await tracks.put(t); setList(await tracks.all()) } catch { say('Not enough space to keep this song on the device. You can still use it now.') }
   }
-  const toggle = () => {
-    const p = el.current!
-    if (!p.paused) return p.pause()
+  const wire = () => {
     takeOver(stop); audioMode('playback')
     const c = audio()
     if (!nodes.current) {
-      const s = c.createMediaElementSource(p), shelf = c.createBiquadFilter(), low = c.createBiquadFilter(), gain = c.createGain()
+      const s = c.createMediaElementSource(el.current!), shelf = c.createBiquadFilter(), low = c.createBiquadFilter(), gain = c.createGain()
       shelf.type = 'lowshelf'; shelf.frequency.value = 180; low.type = 'lowpass'; low.frequency.value = 20000
       s.connect(shelf).connect(low).connect(gain).connect(output())
       nodes.current = { shelf, low, gain }
     }
-    if (loop && a !== null && z !== null && (p.currentTime < a || p.currentTime >= z)) p.currentTime = a
-    p.play().catch(() => setError('This file can’t be played here. Try an MP3, M4A or WAV file.'))
   }
-  useFrame(playing, () => {
-    const p = el.current!
-    if (loop && a !== null && z !== null && p.currentTime >= z) p.currentTime = a
-    if (Math.abs(p.currentTime - time) > 0.05) setTime(p.currentTime)
-  })
+  const start = () => { wire(); el.current?.play().catch(e => { if (e?.name !== 'AbortError') setError('This file can’t be played here. Try an MP3, M4A or WAV file.') }) }
   const seek = (t: number) => { el.current!.currentTime = t; setTime(t) }
 
-  const work = async (what: string, f: (buf: AudioBuffer, step: (p: number) => void, off: () => boolean) => Promise<void>) => {
+  const drill = useDrill({
+    id: track?.id ?? '', time, length, ready: length > 0, speeds: SPEEDS, speed, setSpeed, seek, start,
+    halt: () => el.current?.pause(),
+    unlock: () => { wire(); const p = el.current!; p.play().catch(() => {}); p.pause() },
+    grid, bpm: grid ? gridBpm(grid) : 0,
+  })
+  stopAll.current = () => { drill.cancel(); el.current?.pause() }
+  const { a, z } = drill
+  const toggle = () => { if (drill.count) drill.cancel(); else if (playing) el.current!.pause(); else drill.begin() }
+  useFrame(playing, () => {
+    const p = el.current!
+    drill.tick(p.currentTime)
+    if (Math.abs(p.currentTime - time) > 0.05) setTime(p.currentTime)
+  })
+
+  const work = async (what: string, f: (buf: AudioBuffer, step: (p: number) => void, off: () => boolean) => Promise<void>, from: Blob = track!.blob) => {
     const id = ++job.current, off = () => job.current !== id
     setBusy({ what, p: 0 }); setError('')
-    try { const buf = await decode(track!.blob); if (!off()) await f(buf, p => { if (!off()) setBusy({ what, p }) }, off) }
+    try { const buf = await decode(from); if (!off()) await f(buf, p => { if (!off()) setBusy({ what, p }) }, off) }
     catch { if (!off()) setError('This file can’t be read. Try an MP3, M4A or WAV file.') }
     if (!off()) setBusy(null)
   }
   const detect = () => work('Finding the key and chords', async (buf, step, off) => { const x = await mono(buf), r = await analyse(x, FILE_RATE, step, off); if (r) { setTempo(findTempo(x, FILE_RATE)); setFound(r) } })
-  const applyKey = () => {
-    const t = el.current!.currentTime
-    const swap = (blob: Blob) => { const was = !el.current!.paused; el.current!.pause(); setSrc(URL.createObjectURL(blob)); setShift(want); const p = el.current!; p.addEventListener('loadedmetadata', () => { p.currentTime = t; if (was) void p.play() }, { once: true }) }
-    if (want === 0) return swap(track!.blob)
-    void work('Changing the key', async (buf, step, off) => {
-      const ch = Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, i) => buf.getChannelData(i))
-      const out = await pitchShift(ch, buf.sampleRate, want, step, off)
-      if (out && !off()) swap(wav(out, buf.sampleRate))
+  const render = (what: string, semi: number, beats: Grid | null) => {
+    drill.cancel()
+    const swap = (blob: Blob) => {
+      const p = el.current!, t = p.currentTime, was = !p.paused
+      p.pause(); setSrc(URL.createObjectURL(blob)); setShift(semi); setClick(!!beats)
+      p.addEventListener('loadedmetadata', () => { p.currentTime = t; if (was) void p.play() }, { once: true })
+    }
+    if (!semi && !beats) return swap(track!.blob)
+    const ready = semi && keyed.current?.semi === semi ? keyed.current.blob : null
+    if (ready && !beats) return swap(ready)
+    void work(what, async (buf, step, off) => {
+      let ch: Float32Array[] = Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, i) => buf.getChannelData(i))
+      if (semi && !ready) {
+        const out = await pitchShift(ch, buf.sampleRate, semi, step, off)
+        if (!out || off()) return
+        ch = out; keyed.current = { semi, blob: wav(ch, buf.sampleRate) }
+      }
+      if (off()) return
+      swap(beats ? wav(mixClick(ch, buf.sampleRate, beats), buf.sampleRate) : keyed.current!.blob)
+    }, ready ?? track!.blob)
+  }
+  const applyKey = () => render('Changing the key', want, click ? grid : null)
+  const setBeats = (g: Grid) => { setGrid(g); render('Moving the click', shift, g) }
+  const toggleClick = async (on: boolean) => {
+    if (!on) return render('', shift, null)
+    if (grid) return render('Adding the click', shift, grid)
+    let g: Grid | null = null
+    await work('Finding the beat', async (buf, step, off) => {
+      const x = await mono(buf); step(0.3)
+      await new Promise(r => setTimeout(r, 30))
+      if (!off()) g = findBeats(x, FILE_RATE, found?.segments.filter(s => s.chord >= 0 && s.end - s.start > 0.8).map(s => s.start))
     })
+    if (!g) return
+    if ((g as Grid).times.length < 8) return setError('No steady beat was found in this song.')
+    setGrid(g); render('Adding the click', shift, g)
   }
 
   // Detected on the original file, so names move with the key you chose.
@@ -132,9 +170,9 @@ export function PlayAlong() {
   const idx = found ? found.segments.findIndex(s => time >= s.start && time < s.end) : -1
   const seg = idx >= 0 ? found!.segments[idx] : null
   useEffect(() => { const r = rowRef.current; if (playing && r) { const box = r.parentElement!; box.scrollTo({ top: r.offsetTop - box.clientHeight / 2, behavior: 'smooth' }) } }, [idx, playing])
-  const looped = a !== null && z !== null
+  const looped = drill.looped
   const toBacking = () => {
-    const part = looped ? found!.segments.filter(s => s.end > a + 0.1 && s.start < z - 0.1).map(s => ({ ...s, start: Math.max(a, s.start), end: Math.min(z, s.end) })) : found!.segments
+    const part = looped ? found!.segments.filter(s => s.end > a! + 0.1 && s.start < z! - 0.1).map(s => ({ ...s, start: Math.max(a!, s.start), end: Math.min(z!, s.end) })) : found!.segments
     const text = toBars(part, tempo, c => chordName(moved(c), key).replace('♭', 'b').replace('♯', '#'))
     if (!text) return say('There are no chords in this part')
     const setup = { ...data.backing, text, bpm: Math.min(240, Math.max(40, Math.round((tempo * speed) / 100))), bass: false, drums: true, keys: true }
@@ -167,17 +205,22 @@ export function PlayAlong() {
         {find && <p className="hint">By {find.artist || 'an artist'} on <a href={find.page} target="_blank" rel="noopener">Audius</a>. Needs internet each time you open it.</p>}
         {found && <div className="nowchord"><strong>{seg ? (seg.chord < 0 ? '–' : chordName(moved(seg.chord), key)) : '–'}</strong><span>{seg && seg.chord >= 0 ? `Notes: ${chordNotes(moved(seg.chord)).map(n => spell(n, key)).join(', ')}. ` : ''}{found.segments[idx + 1] && idx >= 0 ? `Next: ${chordName(moved(found.segments[idx + 1].chord), key)}` : ''}</span></div>}
         <div className="track">
-          {a !== null && length > 0 && <i style={{ left: `${(a / length) * 100}%`, width: `${(((z ?? length) - a) / length) * 100}%` }} />}
+          {drill.band}
           <input type="range" aria-label="Position in song" min={0} max={length || 1} step={0.01} value={Math.min(time, length || 1)} onChange={e => seek(Number(e.target.value))} />
           <div><span>{clock(time)}</span><span>{clock(length)}</span></div>
         </div>
-        <div className="transport dock"><button aria-label="Back 5 seconds" onClick={() => seek(Math.max(0, time - 5))}>−5 s</button><button className={playing ? 'big live' : 'big'} onClick={toggle}>{playing ? 'Pause' : 'Play'}</button><button aria-label="Forward 5 seconds" onClick={() => seek(Math.min(length, time + 5))}>+5 s</button></div>
+        <div className="transport dock"><button aria-label="Back 5 seconds" onClick={() => seek(Math.max(0, time - 5))}>−5 s</button><button className={playing || drill.count ? 'big live' : 'big'} aria-label={drill.count ? 'Stop the count-in' : undefined} onClick={toggle}>{drill.count ? `Get ready: ${5 - drill.count}` : playing ? 'Pause' : 'Play'}</button><button aria-label="Forward 5 seconds" onClick={() => seek(Math.min(length, time + 5))}>+5 s</button></div>
+        {busy && <div className="busy" role="status"><span>{busy.what}… {Math.round(busy.p * 100)}%</span><progress value={busy.p} /><button className="quiet" onClick={() => { job.current++; setBusy(null) }}>Cancel</button></div>}
         {error && <p className="error" role="alert">{error}</p>}
-        <h2>Loop a section</h2>
-        <div className="btns three"><button aria-pressed={a !== null} onClick={() => { setA(time); if (z !== null && z <= time) setZ(null) }}>Start{a !== null ? ` ${clock(a)}` : ' here'}</button><button aria-pressed={z !== null} disabled={a === null || time <= a + 0.3} onClick={() => { setZ(time); setLoop(true) }}>End{z !== null ? ` ${clock(z)}` : ' here'}</button><button disabled={a === null} onClick={() => { setA(null); setZ(null) }}>Clear</button></div>
-        {a !== null && z !== null && <Toggle label="Repeat the loop" on={loop} onChange={setLoop} />}
+        {drill.ui}
         <h2>Speed</h2>
         <Stepper label="Playback speed" unit="%" value={speed} min={40} max={150} step={5} onChange={setSpeed} />
+        <h2>Click</h2>
+        <Toggle label="Click along with the song" on={click} onChange={on => { if (!busy) void toggleClick(on) }} />
+        {click && grid && <>
+          <p className="hint">{grid.sure ? `Found a beat of about ${gridBpm(grid)} bpm.` : `The beat is hard to hear in this song, so the click may be off. It found about ${gridBpm(grid)} bpm.`} The high click is beat 1 of a bar of four.{eq === 'solo' ? ' “Bass only” also hides the click.' : ''}</p>
+          <div className="btns three"><button disabled={!!busy} onClick={() => setBeats(shiftBar(grid))}>Move beat 1</button><button disabled={!!busy || gridBpm(grid) < 60} onClick={() => setBeats(halfTime(grid))}>Half</button><button disabled={!!busy || gridBpm(grid) > 160} onClick={() => setBeats(doubleTime(grid))}>Double</button></div>
+        </>}
         <h2>Bass level</h2>
         <Seg label="Bass level" value={eq} options={[...EQ]} onChange={setEq} />
         <h2>Key change</h2>
@@ -185,7 +228,6 @@ export function PlayAlong() {
         {want !== shift && <button className="alt big" disabled={!!busy} onClick={applyKey}>{want === 0 ? 'Go back to the original key' : `Change key by ${want > 0 ? '+' : ''}${want}`}</button>}
         <h2>Key and chords</h2>
         {!found && <button className="big" disabled={!!busy} onClick={detect}>Find the key and chords</button>}
-        {busy && <div className="busy" role="status"><span>{busy.what}… {Math.round(busy.p * 100)}%</span><progress value={busy.p} /><button className="quiet" onClick={() => { job.current++; setBusy(null) }}>Cancel</button></div>}
         {found && !key && <p className="hint">No clear chords found in this recording.</p>}
         {found && key && <>
           <div className="found key"><span>Key</span><strong>{keyName(key)}</strong><ScaleNotes k={key} />
@@ -197,7 +239,7 @@ export function PlayAlong() {
           <button className="quiet" onClick={toSongbook}>Copy these chords to the songbook</button>
         </>}
       </>}
-      {list.length > 0 && <><h2>Your practice songs</h2>{list.map(t => <div className="row" key={t.id}><button className="rowmain" aria-pressed={t.id === track?.id} onClick={() => load(t)}><strong>{t.name}</strong><span>{(t.blob.size / 1e6).toFixed(1)} MB</span></button><Delete what={t.name} onDelete={async () => { await tracks.remove(t.id); setList(await tracks.all()) }} /></div>)}</>}
+      {list.length > 0 && <><h2>Your practice songs</h2>{list.map(t => <div className="row" key={t.id}><button className="rowmain" aria-pressed={t.id === track?.id} onClick={() => load(t)}><strong>{t.name}</strong><span>{(t.blob.size / 1e6).toFixed(1)} MB</span></button><Delete what={t.name} onDelete={async () => { await tracks.remove(t.id); set(d => { const { [t.id]: _, ...drills } = d.drills; return { drills } }); setList(await tracks.all()) }} /></div>)}</>}
     </section>
   )
 }

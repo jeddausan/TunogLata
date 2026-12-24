@@ -19,7 +19,7 @@ export function findTempo(x: Float32Array, rate: number): number {
   let best = 100, score = -Infinity
   for (let bpm = 60; bpm <= 180; bpm += 0.5) {
     const l = (60 / bpm) * fps
-    const s = (at(l) + 0.7 * at(2 * l) + 0.7 * at(4 * l)) * Math.exp(-0.5 * (Math.log2(bpm / 105) / 0.7) ** 2)
+    const s = (at(l) + 0.7 * at(2 * l) + 0.5 * at(3 * l) + 0.7 * at(4 * l)) * Math.exp(-0.5 * (Math.log2(bpm / 105) / 0.7) ** 2)
     if (s > score) { score = s; best = bpm }
   }
   return Math.round(best)
