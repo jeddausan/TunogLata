@@ -526,4 +526,6 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
     radial-gradient(120% 56% at 8% 100%, #0eeed647, transparent 62%),
     linear-gradient(180deg, #0d152c, var(--bg) 58%, #070a18); }
 .top { background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
-.dock { background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 82%, transparent) 34%); }
+/* The fade behind the bottom buttons runs the whole width, so it has no side edges on wider screens. */
+.dock { background: none; }
+.dock::before { content: ''; position: absolute; inset: 0 -100vw; z-index: -1; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 82%, transparent) 34%); }
