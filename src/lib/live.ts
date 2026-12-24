@@ -10,8 +10,24 @@ const watchers = new Set<() => void>()
 const tell = () => watchers.forEach(f => f())
 export const onLive = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f) } }
 export const isLive = () => !!live
-/** Loudest recent sample in dB, after the strip. */
-export const livePeak = () => live?.peak() ?? -100
+/** A take in progress is metered too, even when the player isn't listening to themselves. */
+let tape: AnalyserNode | null = null
+export const meterTake = (a: AnalyserNode | null) => { tape = a }
+export const isMetering = () => !!live || !!tape
+const loudest = (a: AnalyserNode, buf: Float32Array<ArrayBuffer>) => {
+  a.getFloatTimeDomainData(buf)
+  let m = 0
+  for (const v of buf) m = Math.max(m, Math.abs(v))
+  return m > 0 ? Math.max(-100, 20 * Math.log10(m)) : -100
+}
+let taped: Float32Array<ArrayBuffer> | null = null
+/** Loudest recent sample in dB: after the strip while listening, or straight from the input while only recording. */
+export const livePeak = () => {
+  if (live) return live.peak()
+  if (!tape) return -100
+  if (taped?.length !== tape.fftSize) taped = new Float32Array(tape.fftSize)
+  return loudest(tape, taped)
+}
 
 async function open(strip: Strip, level: number): Promise<void> {
   const mine = ++turn
@@ -30,7 +46,7 @@ async function open(strip: Strip, level: number): Promise<void> {
       to(pad.gain, s.pad ? 0.05 : 1); to(cut.frequency, s.lowcut ? 80 : 10); to(gain.gain, 10 ** (s.gain / 20))
       to(low.gain, s.low); to(mid.gain, s.mid); to(high.gain, s.high); to(pan.pan, s.pan / 100); to(vol.gain, 1.5 * l / 100)
     },
-    peak: () => { meter.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v)); return m > 0 ? Math.max(-100, 20 * Math.log10(m)) : -100 },
+    peak: () => loudest(meter, buf),
     close: () => { vol.disconnect(); mic.close() },
   }
   live.set(now?.strip ?? strip, now?.level ?? level)

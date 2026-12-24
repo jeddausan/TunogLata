@@ -8,7 +8,7 @@ import { useWakeLock } from '../lib/wake'
 import type { Song } from '../lib/store'
 import { SheetText } from './Songbook'
 import { Sheet, useStore } from './kit'
-import { isLive, livePeak } from '../lib/live'
+import { isLive, isMetering, livePeak, meterTake } from '../lib/live'
 import { canPickOutput, listInputs, listOutputs } from '../lib/input'
 import type { Channel, Device, Devices } from '../lib/band'
 import { LIMIT_SECS, collect, split, takeProject } from '../lib/mixer'
@@ -107,12 +107,13 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
   const record = async (at: number) => {
     const c = audio(), t0 = c.currentTime + (at - wall()) / 1000, delay = (data.delay ?? 120) / 1000
     const mic = await openMic(), cap = await capture(mic)
+    meterTake(mic.analyser)
     return async (end: number) => {
       const t1 = c.currentTime + (end - wall()) / 1000
       for (let i = 0; i < 80 && cap.until() < t1 + delay; i++) await new Promise(r => setTimeout(r, 50))
       // What was played reached the app a little late, so it is moved back by this device's measured delay.
       const x = cap.read(t0 + delay, Math.max(t0, Math.min(t1, t0 + LIMIT_SECS)) + delay)
-      cap.close(); mic.close()
+      meterTake(null); cap.close(); mic.close()
       return x.length > cap.rate * 0.2 ? new Uint8Array(await wav([loud(x)], cap.rate, 24).arrayBuffer()) : null
     }
   }
@@ -306,8 +307,8 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
     const id = setInterval(() => {
       top = Math.max(top, livePeak())
       if (++n % 5) return
-      if (isLive() || was) link.current?.send({ t: 'peak', db: top })
-      was = isLive(); top = -100
+      if (isMetering() || was) link.current?.send({ t: 'peak', db: top })
+      was = isMetering() || top > -100; top = -100 // so the last thing sent is silence
     }, 50)
     return () => clearInterval(id)
   }, [role])
