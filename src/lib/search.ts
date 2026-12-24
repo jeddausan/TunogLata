@@ -40,6 +40,8 @@ async function json(url: string, signal?: AbortSignal) {
 export const searchAudius = async (q: string, signal: AbortSignal) => fromAudius(await json(`${API}/tracks/search?query=${encodeURIComponent(q)}&limit=12&${APP}`, signal)).slice(0, 8)
 export const searchYouTube = async (q: string, signal: AbortSignal) => fromYouTube(await json(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=8&q=${encodeURIComponent(q)}&key=${KEY}`, signal))
 
+export const popularAudius = async (signal: AbortSignal) => fromAudius(await json(`${API}/tracks/trending?${APP}`, signal)).slice(0, 5)
+
 /** Loads a whole song so every practice tool works on it. It is held in memory only. */
 export async function fetchSong(f: Find, step: (p: number) => void, signal: AbortSignal): Promise<Blob> {
   // Stream addresses expire, so ask for a fresh one each time.

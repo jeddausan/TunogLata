@@ -59,7 +59,6 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
         <div><small>{list.name}, song {gig!.at + 1} of {songs.length}</small><strong>{songs[gig!.at]?.title}</strong><small>{songs[gig!.at]?.bpm ? `${songs[gig!.at].bpm} bpm` : 'No tempo saved for this song'}</small></div>
         <div className="btns"><button disabled={!gig!.at} onClick={() => goSong(gig!.id, gig!.at - 1)}>Prev</button><button disabled={gig!.at >= songs.length - 1} onClick={() => goSong(gig!.id, gig!.at + 1)}>Next</button><button className="quiet" onClick={() => setGig(null)}>End</button></div>
       </div>}
-      <h1 className={list ? 'title new' : 'title'}>Metronome &amp; Beat Engine</h1>
       <div className="tempo">
         <button aria-label="Slower" onClick={() => change({ bpm: clampBpm(m.bpm - 1) })}>−</button>
         <div className="dialer" role="slider" tabIndex={0} aria-label="Tempo" aria-valuemin={MIN_BPM} aria-valuemax={MAX_BPM} aria-valuenow={m.bpm}

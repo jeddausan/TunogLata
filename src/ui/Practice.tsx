@@ -40,7 +40,7 @@ export function Today({ timer }: { timer: TimerControl }) {
         {edit && <form className="saveas" onSubmit={e => { e.preventDefault(); if (name.trim()) { set(d => ({ routine: [...d.routine, { id: newId(), name: name.trim().slice(0, 60), min: 10 }] })); setName('') } }}><input aria-label="New routine item" placeholder="Add something to practice" value={name} maxLength={60} onChange={e => setName(e.target.value)} /><button disabled={!name.trim()}>Add</button></form>}
         {edit && <Stepper label="Daily goal" unit="m" value={data.goal} min={5} max={240} step={5} onChange={goal => set({ goal })} />}</div>
       <div className="card"><div className="between"><strong>Practice History</strong><small><b>{(week / 60).toFixed(1)}h</b> this week</small></div>
-        <div className="week">{days.map(d => <div key={d.k}><b>{Math.round(d.min) || ''}</b><i style={{ height: `${(d.min / top) * 96}px` }} /><span>{d.name}</span></div>)}</div></div>
+        <div className="week">{days.map(d => <div key={d.k} className={d.min ? '' : 'none'}><b>{Math.round(d.min) || ''}</b><i style={{ height: `${(d.min / top) * 96}px` }} /><span>{d.name}</span></div>)}</div></div>
       <div className="card between"><small>BPM progression: <b>{gain === null ? (now ? `${now} bpm` : 'none yet') : `${gain > 0 ? '+' : ''}${gain} bpm`}</b></small><small>Focus areas: <b>{left.length} {left.length === 1 ? 'item' : 'items'}</b></small></div>
       <div className="dock"><button className={timer.on ? 'big live' : 'big'} onClick={timer.toggle}><Icon d={timer.on ? STOP : PLAY} />{timer.on ? `Stop Session ${clock(timer.secs)}` : 'Start Session'}</button></div>
     </section>

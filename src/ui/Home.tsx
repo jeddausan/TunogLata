@@ -7,7 +7,7 @@ import { spell } from '../lib/harmony'
 import { useTuning } from './Fretboard'
 import type { MetroControl } from './Metronome'
 import type { TimerControl } from './Practice'
-import { Icon, PLAY, Ring, STOP, useStore } from './kit'
+import { Icon, PLAY, Ring, Sheet, STOP, Toggle, useStore } from './kit'
 
 const GROUPS = ['All', 'Tune', 'Rhythm', 'Harmony', 'Songs', 'Practice'] as const
 type Group = (typeof GROUPS)[number]
@@ -26,6 +26,7 @@ export function Home({ metro, timer }: { metro: MetroControl; timer: TimerContro
   const tuning = useTuning()
   const [q, setQ] = useState('')
   const [group, setGroup] = useState<Group>('All')
+  const [pinning, setPinning] = useState(false)
   const today = (data.log[dayKey()] ?? 0) + timer.secs / 60, days = streak({ ...data.log, ...(today > 0.5 ? { [dayKey()]: today } : {}) })
   const n = (c: number, one: string) => `${c} ${one}${c === 1 ? '' : 's'}`
 
@@ -54,6 +55,9 @@ export function Home({ metro, timer }: { metro: MetroControl; timer: TimerContro
     ...EXERCISES.filter(e => hit(`${e.name} exercise`)).map(e => ({ key: e.id, name: e.name, kind: 'Exercise', open: () => go('practice/exercises', e.id) })),
   ] : []
 
+  const card = (t: (typeof tools)[number]) => <button key={t.to} className="card" onClick={() => go(t.to)}><Icon d={ICONS[t.to]} /><strong>{t.name}</strong><small>{t.note}</small></button>
+  const pinned = tools.filter(t => data.pins.includes(t.to) && show(t.group)), rest = tools.filter(t => !data.pins.includes(t.to) && show(t.group))
+
   return (
     <section className="page">
       <input type="search" className="search" aria-label="Search" placeholder="Search tools, scales, tracks..." value={q} onChange={e => setQ(e.target.value)} />
@@ -62,11 +66,16 @@ export function Home({ metro, timer }: { metro: MetroControl; timer: TimerContro
         {found.slice(0, 20).map(f => <button key={f.key} className="rowmain" onClick={f.open}><strong>{f.name}</strong><span>{f.kind}</span></button>)}
       </> : <>
         <div className="filters" role="radiogroup" aria-label="Show">{GROUPS.map(g => <button key={g} role="radio" aria-checked={group === g} onClick={() => setGroup(g)}>{g}</button>)}</div>
+        {pinned.length > 0 && <div className="tools">{pinned.map(card)}</div>}
         {show('Tune') && <button className="card widget new" onClick={() => go('tuner')}><Icon d={ICONS.tuner} /><div><strong>Tuner</strong><small>{tuning.group}, {tuning.name}</small></div><b>{tuning.notes.map(noteName).join(' ')}</b></button>}
         {show('Rhythm') && <div className="card widget"><button className="open" onClick={() => go('metronome')}><Icon d={ICONS.metronome} /><div><strong>Metronome</strong><small>{data.metro.meter === 'custom' ? `${data.metro.beats.length} beats` : data.metro.meter}</small></div><b className="big-num">{data.metro.bpm}<small> bpm</small></b></button><button className={metro.playing ? 'play live' : 'play'} aria-label={metro.playing ? 'Stop metronome' : 'Start metronome'} onClick={metro.toggle}><Icon d={metro.playing ? STOP : PLAY} /></button></div>}
         {show('Practice') && <button className="card widget" onClick={() => go('practice/today')}><Ring size={48} value={today / data.goal}><b>{Math.floor(today)}</b></Ring><div><strong>Practice tracker</strong><small>{Math.floor(today)} of {data.goal} min today</small></div>{days > 0 && <span className="badge">{n(days, 'day')}</span>}</button>}
-        <div className="tools">{tools.filter(t => show(t.group)).map(t => <button key={t.to} className="card" onClick={() => go(t.to)}><Icon d={ICONS[t.to]} /><strong>{t.name}</strong><small>{t.note}</small></button>)}</div>
+        <div className="tools">{rest.map(card)}</div>
+        <button className="quiet" onClick={() => setPinning(true)}>Pin tools to the top</button>
       </>}
+      {pinning && <Sheet menu title="Pin tools" onClose={() => setPinning(false)}>
+        {tools.map(t => <Toggle key={t.to} label={t.name} on={data.pins.includes(t.to)} onChange={on => set(d => ({ pins: on ? [...d.pins, t.to] : d.pins.filter(x => x !== t.to) }))} />)}
+      </Sheet>}
     </section>
   )
 }
