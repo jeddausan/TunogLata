@@ -1,4 +1,5 @@
 import type { Project } from './multi'
+import { protect, worthKeeping } from './storage'
 
 /** Recordings and practice songs are kept on the device in IndexedDB. */
 export interface Take { id: string; name: string; date: number; secs: number; blob: Blob }
@@ -22,7 +23,10 @@ async function run<T>(store: string, mode: IDBTransactionMode, f: (s: IDBObjectS
 }
 export const files = <T extends { id: string; date: number }>(store: 'takes' | 'tracks' | 'projects') => ({
   all: async () => (await run<T[]>(store, 'readonly', s => s.getAll())).sort((a, b) => b.date - a.date),
-  put: (x: T) => run<void>(store, 'readwrite', s => s.put(x)),
+  put: async (x: T) => {
+    await run<void>(store, 'readwrite', s => s.put(x))
+    if (worthKeeping(x)) void protect() // not awaited: a browser question must not hold up the save
+  },
   remove: (id: string) => run<void>(store, 'readwrite', s => s.delete(id)),
 })
 export const takes = files<Take>('takes')
