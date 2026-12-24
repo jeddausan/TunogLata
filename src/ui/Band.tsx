@@ -45,6 +45,7 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
   const song = useRef<{ title: string; body: string }>({ title: '', body: '' })
   const pings = useRef<{ a: number; b: number; c: number }[]>([])
   const playing = useRef(false)
+  const shown = useRef('')
   const session = useRef(0)
 
   const leave = () => {
@@ -52,7 +53,7 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
     link.current?.close(); link.current = null
     if (playing.current) clicks.current.stop()
     playing.current = false; clicks.current.follow(null); clicks.current.lock(false)
-    pings.current = []; song.current = { title: '', body: '' }
+    pings.current = []; song.current = { title: '', body: '' }; shown.current = ''
     setRole(null); setCode(''); setCount(0); setBpm(null); setSheet(null); setBusy(false)
   }
   useEffect(() => () => { session.current++; link.current?.close() }, [])
@@ -70,7 +71,9 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
     if (m.t === 'pong') {
       pings.current = [...pings.current, { a: m.a, b: m.b, c: wall() }].slice(-8)
     } else if (m.t === 'song') {
-      setSheet(m.title ? m : null); setHidden(false)
+      // The leader repeats the song for late joiners, so only a change brings it back after Close.
+      const next = `${m.title}\n${m.body}`
+      if (next !== shown.current) { shown.current = next; setSheet(m.title ? m : null); setHidden(false) }
     } else if (m.t === 'beat') {
       const was = playing.current
       if (!m.playing) { if (was) clicks.current.stop(); playing.current = false; setBpm(null); return }
