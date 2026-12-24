@@ -46,7 +46,7 @@ export function Video({ find, onTitle }: { find: Find; onTitle: (title: string, 
         events: {
           onReady: () => { if (off) return; player.current = p; setReady(true); setLength(p.getDuration?.() || 0); const d = p.getVideoData?.(); if (d?.title) title.current(d.title, d.author ?? '') },
           onStateChange: (e: any) => { if (off) return; setPlaying(e.data === 1); if (e.data === 1) { takeOver(stop); audioMode('playback'); setLength(p.getDuration?.() || 0) } },
-          onError: (e: any) => { if (!off) setError(e.data === 101 || e.data === 150 ? 'The owner of this video doesn’t let other apps play it. Try another version of the song.' : e.data === 100 ? 'This video was removed or is private. Try another one.' : 'YouTube couldn’t play this video here. Try another one.') },
+          onError: (e: any) => { if (!off) setError(e.data === 101 || e.data === 150 ? 'YouTube won’t play this video inside another app. Try another version of the song, or open it on YouTube.' : e.data === 100 ? 'This video was removed or is private. Try another one.' : 'YouTube couldn’t play this video here. Try another one.') },
         },
       })
     }, () => { if (!off) setError('Can’t reach YouTube. Check your internet connection.') })
