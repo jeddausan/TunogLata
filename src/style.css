@@ -573,3 +573,6 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
   .page.tuner .note { font-size: 72px; }
   .page.tuner .block { border-top: 0; padding-top: 0; }
 }
+/* Play and record bars sit on solid ground, so nothing shows through between the buttons. */
+.dock:is(.transport, .transport2) { padding-top: 16px; }
+.dock:is(.transport, .transport2)::before { background: var(--bg); border-top: 1px solid var(--line); }
