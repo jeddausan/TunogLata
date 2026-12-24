@@ -2,8 +2,13 @@
 import { clean, newId, type AppData, type SavedGroove, type Setlist, type Song } from './store'
 import type { MetroConfig } from './rhythm'
 import type { Fx } from './fx'
+import type { Strip } from './strip'
 import { MAX_PARTS, PART, type Part } from './mixer'
 
+export interface Device { id: string; name: string }
+/** `outputs` is null where the browser can't choose one. */
+export interface Devices { inputs: Device[]; outputs: Device[] | null }
+export interface Channel { strip: Strip; input: string; output: string }
 export interface Stuff { songs: Song[]; setlists: Setlist[]; grooves: SavedGroove[] }
 export type Msg =
   | { t: 'ping'; a: number }
@@ -13,9 +18,11 @@ export type Msg =
   | { t: 'song'; title: string; body: string }
   | ({ t: 'stuff' } & Stuff)
   /** A player tells the leader who they are, what they allow and how they sound. */
-  | { t: 'me'; name: string; sound: boolean; record: boolean; fx: Fx; level: number; lag: number | null }
-  /** The leader changes a player's sound. */
-  | { t: 'mix'; fx: Fx; level: number }
+  | ({ t: 'me'; name: string; sound: boolean; record: boolean; fx: Fx; level: number; lag: number | null; live: boolean } & Channel & Devices)
+  /** The leader changes a player's sound. A null input or output stays as it is. */
+  | { t: 'mix'; fx: Fx; level: number; strip: Strip; input: string | null; output: string | null }
+  /** How loud a player's instrument is right now, in dB. */
+  | { t: 'peak'; db: number }
   /** Start or stop recording at `at` on the leader's clock. */
   | { t: 'rec'; id: string; on: boolean; at: number }
   | Part
@@ -28,6 +35,9 @@ export const wall = () => performance.timeOrigin + performance.now()
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
+const devices = (raw: unknown): Device[] => (Array.isArray(raw) ? raw : []).slice(0, 20)
+  .flatMap(d => (typeof d?.id === 'string' && typeof d.name === 'string' ? [{ id: d.id.slice(0, 200), name: d.name.slice(0, 100) }] : []))
+
 /** Anything from another device is checked before use. */
 export function readMsg(raw: any): Msg | null {
   switch (raw?.t) {
@@ -38,10 +48,12 @@ export function readMsg(raw: any): Msg | null {
     case 'song': return typeof raw.title === 'string' && typeof raw.body === 'string' ? { t: 'song', title: raw.title.slice(0, 80), body: raw.body.slice(0, 100000) } : null
     case 'stuff': { const c = clean({ songs: raw.songs, setlists: raw.setlists, grooves: raw.grooves }); return { t: 'stuff', songs: c.songs, setlists: c.setlists, grooves: c.grooves } }
     case 'me': case 'mix': {
-      const c = clean({ fx: raw.fx, monitor: raw.level })
-      return raw.t === 'mix' ? { t: 'mix', fx: c.fx, level: c.monitor }
-        : { t: 'me', name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 30) : '', sound: raw.sound === true, record: raw.record === true, fx: c.fx, level: c.monitor, lag: num(raw.lag) && raw.lag >= 0 && raw.lag <= 700 ? raw.lag : null }
+      const c = clean({ fx: raw.fx, monitor: raw.level, strip: raw.strip, input: raw.input, output: raw.output })
+      return raw.t === 'mix' ? { t: 'mix', fx: c.fx, level: c.monitor, strip: c.strip, input: typeof raw.input === 'string' ? c.input : null, output: typeof raw.output === 'string' ? c.output : null }
+        : { t: 'me', name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 30) : '', sound: raw.sound === true, record: raw.record === true, fx: c.fx, level: c.monitor, lag: num(raw.lag) && raw.lag >= 0 && raw.lag <= 700 ? raw.lag : null,
+          live: raw.live === true, strip: c.strip, input: c.input, output: c.output, inputs: devices(raw.inputs), outputs: Array.isArray(raw.outputs) ? devices(raw.outputs) : null }
     }
+    case 'peak': return num(raw.db) ? { t: 'peak', db: Math.max(-100, Math.min(20, raw.db)) } : null
     case 'rec': return typeof raw.id === 'string' && num(raw.at) ? { t: 'rec', id: raw.id.slice(0, 20), on: raw.on === true, at: raw.at } : null
     case 'none': return typeof raw.id === 'string' ? { t: 'none', id: raw.id.slice(0, 20) } : null
     case 'part': {

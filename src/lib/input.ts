@@ -17,3 +17,10 @@ export async function listInputs(): Promise<{ id: string; name: string }[]> {
   const all = (await navigator.mediaDevices?.enumerateDevices?.()) ?? []
   return all.filter(d => d.kind === 'audioinput' && d.label && d.deviceId && d.deviceId !== 'default').map(d => ({ id: d.deviceId, name: d.label }))
 }
+
+export async function listOutputs(): Promise<{ id: string; name: string }[]> {
+  const all = (await navigator.mediaDevices?.enumerateDevices?.()) ?? []
+  return all.filter(d => d.kind === 'audiooutput' && d.label && d.deviceId && d.deviceId !== 'default').map(d => ({ id: d.deviceId, name: d.label }))
+}
+/** Only some browsers, mostly on computers, let a web app choose where its sound goes. */
+export const canPickOutput = () => typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype

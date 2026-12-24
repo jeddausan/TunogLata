@@ -1,0 +1,187 @@
+/** The Band tool: connecting, recording and a mixer with one channel strip for each member. */
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { FX_PRESETS, meters, type Fx } from '../lib/fx'
+import { micProblem } from '../lib/audio'
+import { isLive, livePeak, onLive, startLive, stopLive } from '../lib/live'
+import { canPickOutput } from '../lib/input'
+import type { Channel, Devices } from '../lib/band'
+import type { Strip as StripSettings } from '../lib/strip'
+import { useWakeLock } from '../lib/wake'
+import { useBand, type Change } from './Band'
+import { Equalizer } from './Effects'
+import { Knob, Pick, Slider, Toggle, useFrame, useStore } from './kit'
+
+interface Member extends Channel, Devices { id: string; name: string; fx: Fx; level: number; locked: string; you: boolean }
+
+const signed = (v: number) => `${v > 0 ? '+' : ''}${v}`
+const side = (v: number) => (v ? `${v < 0 ? 'L' : 'R'}${Math.abs(v)}` : 'C')
+
+export function BandScreen() {
+  const band = useBand()
+  const { data, set, say } = useStore()
+  const hearing = useSyncExternalStore(onLive, isLive)
+  useWakeLock(hearing)
+  const [picked, setPicked] = useState('me')
+
+  const me: Member = { id: 'me', name: data.player.trim() || 'You', you: true, fx: data.fx, level: data.monitor, strip: data.strip, input: data.input, output: data.output, locked: '', ...band.devices }
+  const others: Member[] = band.role === 'lead' ? Object.entries(band.players).map(([id, p], i) => ({
+    ...p, id, you: false, name: p.name || `Player ${i + 2}`,
+    locked: p.sound ? '' : 'Hasn’t allowed changes. They can switch it on in their Band screen.',
+  })) : []
+  const all = [me, ...others]
+  const one = all.find(m => m.id === picked) ?? me
+
+  const change = (m: Member, c: Change) => {
+    if (!m.you) return band.change(m.id, c)
+    const { level, ...rest } = c
+    set({ ...rest, ...(level === undefined ? {} : { monitor: level }) })
+  }
+  const sound = (m: Member, c: Partial<Fx>) => change(m, { fx: { ...m.fx, on: true, preset: 'Custom', ...c } })
+  const hear = async () => {
+    if (hearing) return stopLive()
+    try { await startLive(data.strip, data.monitor) } catch (e) { say(micProblem(e)) }
+  }
+
+  return (
+    <section className="page split">
+      <div className="col">
+      {!band.role && <Connect />}
+      <div className="btns">
+        <button className={hearing ? 'live' : 'alt'} onClick={() => void hear()}>{hearing ? 'Stop my instrument' : 'Hear my instrument'}</button>
+        <button onClick={() => void band.findDevices()}>Find inputs</button>
+      </div>
+      {hearing && <p className="hint">Use wired headphones, or it will squeal.</p>}
+      <div className="mixer" role="group" aria-label="Mixer">
+        {all.map(m => <Channel key={m.id} m={m} picked={one.id === m.id} onPick={() => setPicked(m.id)} change={c => change(m, c)} sound={c => sound(m, c)} />)}
+        <Main />
+      </div>
+      </div>
+
+      <div className="col">
+      {band.role === 'lead' && <Recording />}
+      <div className="card">
+        <strong>{one.you ? 'Your sound' : `${one.name}’s sound`}</strong>
+        {one.locked ? <p className="hint">{one.locked}</p> : <>
+          <Pick label="Preset" value={FX_PRESETS[one.fx.preset] ? one.fx.preset : 'Custom'} onChange={v => { if (FX_PRESETS[v]) change(one, { fx: { on: true, preset: v, ...FX_PRESETS[v] } }) }}>
+            {!FX_PRESETS[one.fx.preset] && <option value="Custom">Custom</option>}
+            {Object.keys(FX_PRESETS).map(n => <option key={n}>{n}</option>)}
+          </Pick>
+          <Toggle label="Effects" on={one.fx.on} onChange={on => change(one, { fx: { ...one.fx, on } })} />
+          <Equalizer eq={one.fx.eq} onChange={eq => sound(one, { eq })} />
+          <Toggle label="Compressor" on={one.fx.comp.on} onChange={on => sound(one, { comp: { ...one.fx.comp, on } })} />
+          <Slider label="Reverb length" unit="s" min={0.2} max={5} step={0.2} value={one.fx.reverb.decay} onChange={decay => sound(one, { reverb: { ...one.fx.reverb, decay: Number(decay.toFixed(1)) } })} />
+        </>}
+        {!one.you && <>
+          <button disabled={band.testing || band.recording || band.waiting !== null} onClick={() => band.testDelay(one.id)}>Test delay</button>
+          {band.tests[one.id] && <p className="hint" role="status">{band.tests[one.id]}</p>}
+        </>}
+      </div>
+      {band.role && <Connect />}
+      <p className="hint">Each strip changes what that member hears on their own device. Sound isn’t sent between devices, and recordings are saved without these settings.{canPickOutput() ? '' : ' This browser picks the output in the device’s own settings.'}</p>
+      </div>
+    </section>
+  )
+}
+
+function Channel({ m, picked, onPick, change, sound }: { m: Member; picked: boolean; onPick: () => void; change: (c: Change) => void; sound: (c: Partial<Fx>) => void }) {
+  const band = useBand()
+  const led = useRef<HTMLElement>(null)
+  const show = (db: number) => { led.current?.style.setProperty('--level', String(Math.max(0, Math.min(1, (db + 48) / 48)))); led.current?.classList.toggle('hot', db > -3) }
+  useFrame(m.you, () => show(livePeak()))
+  const theirs = band.peaks[m.id] ?? -100
+  useEffect(() => { if (!m.you) show(theirs) }, [m.you, theirs])
+  const strip = (c: Partial<StripSettings>) => change({ strip: { ...m.strip, ...c } })
+  const dial = (tone: string, label: string, value: number, min: number, max: number, step: number, text: string, to: (v: number) => void) =>
+    <div className={`dial ${tone}`}><small>{label} <b>{text}</b></small><Knob label={`${m.name}, ${label}`} min={min} max={max} step={step} value={value} show={text} onChange={to} /></div>
+  const device = (label: string, value: string, list: { id: string; name: string }[], to: (id: string) => void) =>
+    <label className="mini">{label}<select aria-label={`${m.name}, ${label}`} disabled={!!m.locked} value={list.some(d => d.id === value) ? value : ''} onChange={e => to(e.target.value)}>
+      <option value="">Default</option>{list.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+    </select></label>
+  return (
+    <div className={m.locked ? 'strip locked' : 'strip'}>
+      <button className="name" aria-pressed={picked} onClick={onPick}>{m.name}</button>
+      {device('Input', m.input, m.inputs, input => change({ input }))}
+      {m.outputs ? device('Output', m.output, m.outputs, output => change({ output })) : <p className="mini">Output<span>Set on device</span></p>}
+      <fieldset disabled={!!m.locked}>
+        <button aria-pressed={m.strip.pad} onClick={() => strip({ pad: !m.strip.pad })}>Pad</button>
+        <button aria-pressed={m.strip.lowcut} onClick={() => strip({ lowcut: !m.strip.lowcut })}>Low cut</button>
+        {dial('red', 'Gain', m.strip.gain, -12, 24, 1, signed(m.strip.gain), gain => strip({ gain }))}
+        {dial('green', 'High', m.strip.high, -15, 15, 1, signed(m.strip.high), high => strip({ high }))}
+        {dial('green', 'Mid', m.strip.mid, -15, 15, 1, signed(m.strip.mid), mid => strip({ mid }))}
+        {dial('green', 'Low', m.strip.low, -15, 15, 1, signed(m.strip.low), low => strip({ low }))}
+        {dial('yellow', 'FX', m.fx.reverb.on ? m.fx.reverb.mix : 0, 0, 100, 2, `${m.fx.reverb.on ? m.fx.reverb.mix : 0}%`, mix => sound({ reverb: { ...m.fx.reverb, on: mix > 0, mix } }))}
+        {dial('blue', 'Pan', m.strip.pan, -100, 100, 10, side(m.strip.pan), pan => strip({ pan }))}
+        <span className="peak" ref={led} role="img" aria-label={`${m.name}, input level`}><i /></span>
+        <input type="range" className="fader" aria-label={`${m.name}, volume`} min={0} max={200} step={5} value={m.level} onChange={e => change({ level: Number(e.target.value) })} />
+        <small><b>{m.level}%</b></small>
+      </fieldset>
+    </div>
+  )
+}
+
+/** The main fader and output meters for this device. */
+function Main() {
+  const { data, set } = useStore()
+  const box = useRef<HTMLDivElement>(null)
+  useFrame(true, () => {
+    const v = meters()
+    ;[v.left, v.right].forEach((db, i) => box.current?.style.setProperty(i ? '--right' : '--left', String(Math.max(0, Math.min(1, (db + 48) / 54)))))
+  })
+  return (
+    <div className="strip main" ref={box}>
+      <p className="name">Main</p>
+      <small>This device</small>
+      <div className="stereo" role="img" aria-label="Output level, left and right"><span><i className="l" /></span><span><i className="r" /></span></div>
+      <input type="range" className="fader" aria-label="Main volume" min={0} max={100} step={5} value={data.master} onChange={e => set({ master: Number(e.target.value) })} />
+      <small><b>{data.master}%</b></small>
+    </div>
+  )
+}
+
+function Recording() {
+  const band = useBand()
+  const list = Object.values(band.players)
+  return (
+    <div className="card">
+      {band.waiting !== null
+        ? <><p role="status">Getting the tracks from {band.waiting || 'the others'}…</p><button onClick={band.saveNow}>Save what has arrived</button></>
+        : <button className={band.recording ? 'big live' : 'big'} onClick={band.record}>{band.recording ? 'Stop recording' : 'Record everyone'}</button>}
+      <p className="hint">{list.filter(p => p.record).length} of {list.length} others allow recording. Everyone’s tracks are saved here in Songs, Recorder, and each member also keeps their own.</p>
+      <Toggle label="Keep everyone on my sound" on={band.sync} onChange={band.setSync} />
+    </div>
+  )
+}
+
+function Connect() {
+  const band = useBand()
+  const [typed, setTyped] = useState('')
+  const { data, set } = useStore()
+  return (
+    <div className="card">
+      <label className="field"><span>Your name in the band</span><input value={data.player} maxLength={30} placeholder="Ana" onChange={e => set({ player: e.target.value })} /></label>
+      {!band.role ? <>
+        <p>Connect other devices to share the click, the song on screen, sound settings and recording.</p>
+        <button disabled={band.busy} onClick={band.start}>Start a band</button>
+        <form className="searchbar" onSubmit={e => { e.preventDefault(); if (typed.length === 6) band.join(typed) }}>
+          <input inputMode="numeric" aria-label="6-digit code" placeholder="6-digit code" value={typed} onChange={e => setTyped(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+          <button className="alt" disabled={band.busy || typed.length !== 6}>Join</button>
+        </form>
+        {band.busy && <p className="hint" role="status">Connecting…</p>}
+      </> : <>
+        {band.role === 'lead' ? <>
+          <p className="bandcode">{band.code}</p>
+          <p>Type this code on the other devices. {band.count === 1 ? '1 device has joined.' : `${band.count} devices have joined.`}</p>
+        </> : <>
+          <p>Following band {band.code}. The leader controls the click.</p>
+          <Toggle label="Let the leader set my sound" on={band.allowSound} onChange={on => { band.setAllowSound(on); if (on) void band.findDevices() }} />
+          <Toggle label="Let the leader record me" on={band.allowRecord} onChange={band.setAllowRecord} />
+          {band.allowRecord && <p className="hint">Your own track is also saved on this device, in Songs, Recorder.</p>}
+          {band.allowSound && <p className="hint">The leader can change your channel, input and output. Switch this off to get your own settings back.</p>}
+          {band.recording && <p className="error" role="status">Recording your instrument now.</p>}
+        </>}
+        <div className="btns"><button disabled={band.role === 'lead' && !band.count} onClick={band.sendStuff}>Send my stuff</button><button className="quiet" onClick={band.leave}>{band.role === 'lead' ? 'End the band' : 'Leave'}</button></div>
+      </>}
+      {band.error && <p className="error" role="alert">{band.error}</p>}
+    </div>
+  )
+}

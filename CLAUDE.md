@@ -39,6 +39,7 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 - YouTube playback on a real phone. YouTube refused to play in the test browser.
 - The count-in starting a song by itself on an iPhone.
 - Tuner, recorder timing and exercise scoring with a real bass.
+- The Band tab (mixer, inputs and outputs, recording) on real phones, instruments and the real pairing service.
 - YouTube results inside the app: needs the repository variable `YOUTUBE_KEY` (see the README), then a new publish run.
 
 ## Ideas offered, not approved

@@ -34,7 +34,7 @@ interface Graph {
   left: AnalyserNode; right: AnalyserNode
 }
 let g: Graph | null = null
-let now: Fx = DEFAULT_FX, tempo = 100, shape = '', room = ''
+let now: Fx = DEFAULT_FX, tempo = 100, shape = '', room = '', main = 1
 
 function impulse(c: AudioContext, space: Space, decay: number) {
   const n = Math.max(1, Math.round(c.sampleRate * Math.min(6, decay * 1.1))), b = c.createBuffer(2, n, c.sampleRate)
@@ -66,9 +66,16 @@ export function output(): AudioNode {
     g.send.connect(g.out)
     g.end.connect(c.destination); g.end.connect(split); split.connect(left, 0); split.connect(right, 1)
     shape = room = ''
+    g.end.gain.value = main
     setFx(now, tempo)
   }
   return g.input
+}
+
+/** The mixer's main fader, in percent. */
+export function setMain(percent: number) {
+  main = percent / 100
+  if (g) g.end.gain.setTargetAtTime(main, audio().currentTime, 0.02)
 }
 
 /** Uses new settings at once if sound is running, or keeps them for when it starts. */

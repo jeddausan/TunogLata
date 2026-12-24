@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BANDS, FX_PRESETS, NOTE_LENGTHS, meters, output, type Fx, type NoteLength, type Space } from '../lib/fx'
-import { audio, micProblem, openMic, release, startSteps, takeOver, type Mic } from '../lib/audio'
+import { audio, micProblem, release, startSteps, takeOver } from '../lib/audio'
+import { isLive, onLive, startLive, stopLive } from '../lib/live'
 import { bass, channel, drum, keys } from '../lib/synth'
 import { STYLES } from '../lib/styles'
 import { newId } from '../lib/store'
@@ -49,11 +50,11 @@ export function Effects() {
   const [source, setSource] = useState<'' | 'riff' | 'mic'>('')
   const [error, setError] = useState('')
   const stopper = useRef<(() => void) | null>(null)
-  const volume = useRef<GainNode | null>(null)
-  useEffect(() => { volume.current?.gain.setTargetAtTime(1.5 * data.monitor / 100, audio().currentTime, 0.02) }, [data.monitor])
+  // The input may already be on from the Band screen.
+  const hearing = useSyncExternalStore(onLive, isLive)
   const bars = useRef<HTMLDivElement>(null)
   const alive = useRef(true)
-  useWakeLock(!!source)
+  useWakeLock(!!source || hearing)
   const stop = useRef(() => { stopper.current?.(); stopper.current = null; if (alive.current) setSource('') }).current
   useEffect(() => { alive.current = true; return () => { alive.current = false; stop(); release(stop) } }, [stop])
   const riff = () => {
@@ -72,15 +73,12 @@ export function Effects() {
     setSource('riff')
   }
   const live = async () => {
-    if (source === 'mic') return stop()
+    if (hearing) { stopLive(); return stop() }
     takeOver(stop); stop(); setError('')
     try {
-      const mic: Mic = await openMic()
-      if (!alive.current) return mic.close()
-      const g = audio().createGain(); g.gain.value = 1.5 * data.monitor / 100
-      volume.current = g
-      mic.gain.connect(g).connect(output())
-      stopper.current = () => { g.disconnect(); mic.close() }
+      await startLive(data.strip, data.monitor)
+      if (!alive.current) return stopLive()
+      stopper.current = stopLive
       setSource('mic')
     } catch (e) { setError(micProblem(e)) }
   }
@@ -128,7 +126,7 @@ export function Effects() {
       {error && <p className="error" role="alert">{error}</p>}
       <p className="hint">Effects shape everything the app plays: songs, recordings, grooves and backing tracks. Live input adds a short delay on phones. Use headphones with it, or it will squeal.</p>
       </div>
-      <div className="dock"><button className={source === 'riff' ? 'big live' : 'big'} onClick={riff}><Icon d={source === 'riff' ? STOP : PLAY} />{source === 'riff' ? 'Stop riff' : 'Test riff'}</button><button className={source === 'mic' ? 'big live' : 'big alt'} onClick={() => void live()}>{source === 'mic' ? 'Stop input' : 'Live input'}</button></div>
+      <div className="dock"><button className={source === 'riff' ? 'big live' : 'big'} onClick={riff}><Icon d={source === 'riff' ? STOP : PLAY} />{source === 'riff' ? 'Stop riff' : 'Test riff'}</button><button className={hearing ? 'big live' : 'big alt'} onClick={() => void live()}>{hearing ? 'Stop input' : 'Live input'}</button></div>
       {menu && <Sheet menu title="My presets" onClose={() => setMenu(false)}>
         <SaveAs label="Name this sound" onSave={name => { const id = newId(); set(d => ({ fxPresets: [...d.fxPresets, { id, name, fx: d.fx }], fx: { ...d.fx, preset: `mine:${id}` } })); say(`Saved ${name}`); setMenu(false) }} />
         {data.fxPresets.map(x => <div className="row" key={x.id}><button className="rowmain" onClick={() => { set({ fx: { ...x.fx, on: true, preset: `mine:${x.id}` } }); setMenu(false) }}><strong>{x.name}</strong></button><Delete what={x.name} onDelete={() => set(d => ({ fxPresets: d.fxPresets.filter(y => y.id !== x.id) }))} /></div>)}
