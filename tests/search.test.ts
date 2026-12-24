@@ -19,3 +19,10 @@ describe('song search', () => {
     expect(clean({ finds: [{ id: 'dQw4w9WgXcQ', from: 'youtube', title: 'x', art: 'javascript:1' }, { id: '../x', from: 'audius' }] }).finds).toEqual([{ id: 'dQw4w9WgXcQ', from: 'youtube', title: 'x', artist: '', art: '', secs: 0, page: '' }])
   })
 })
+
+describe('pinned tools', () => {
+  it('keeps good pins once and drops the rest', () => {
+    expect(clean({ pins: ['jam/groove', 'jam/groove', 5, '<x>'] }).pins).toEqual(['jam/groove'])
+    expect(clean({}).pins).toEqual([])
+  })
+})

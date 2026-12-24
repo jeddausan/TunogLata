@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { load, save, type AppData } from './lib/store'
+import { applyAccent } from './lib/accent'
 import { release, startMetronome, takeOver, type Metronome as Engine } from './lib/audio'
 import { dayKey } from './lib/practice'
 import { useWakeLock } from './lib/wake'
@@ -67,6 +68,7 @@ export function App() {
   useWakeLock(ticking)
 
   useEffect(() => setFx(data.fx, data.metro.bpm), [data.fx, data.metro.bpm])
+  useEffect(() => applyAccent(data.accent), [data.accent])
 
   // Practice session: real elapsed time, saved to the day it started and to the routine item in progress.
   const begun = useRef(0), item = useRef<string | null>(null)
@@ -113,7 +115,7 @@ export function App() {
   const sub = here.subs ? subs[page] : ''
   return (
     <StoreContext.Provider value={{ data, set, say, go, open }}>
-      <header className="top"><img className="logo" src="./mark.png" alt="" /><h1>Tunog<span>Lata</span></h1>{ticking && page !== 'metronome' && page !== 'home' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round" aria-label="Effects and EQ" aria-pressed={page === 'fx'} onClick={() => go('fx')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" /></svg></button><button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></svg></button></header>
+      <header className="top"><img className="logo" src="./mark.png" alt="" /><h1>Tunog<span>Lata</span></h1>{ticking && page !== 'metronome' && page !== 'home' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round" aria-label="Effects and EQ" aria-pressed={page === 'fx'} onClick={() => go('fx')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" /></svg></button><button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg></button></header>
       <main>
         {here.subs && <div className="subnav"><Seg label={here.name} value={sub} options={here.subs} onChange={s => go(`${page}/${s}`)} /></div>}
         {page === 'home' && <Home metro={ctl} timer={timer} />}

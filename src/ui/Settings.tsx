@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ORANGE_HUE } from '../lib/accent'
 import { projects, takes, tracks } from '../lib/files'
 import { protect, sizeText, storageInfo, worthKeeping } from '../lib/storage'
 import { parseBackup, saveBackup } from '../lib/store'
@@ -31,6 +32,9 @@ export function Settings({ onClose, install }: { onClose: () => void; install: (
       <div className="group"><h3>Sound and neck</h3>
         <Stepper label="Concert pitch (A)" unit=" Hz" value={data.a4} min={415} max={466} onChange={a4 => set({ a4 })} />
         <Toggle label="Left-handed neck" on={data.lefty} onChange={lefty => set({ lefty })} /></div>
+      <div className="group"><h3>Color</h3>
+        <label className="slide hue"><span>Accent color</span><input type="range" aria-label="Accent color" min={0} max={359} value={data.accent ?? ORANGE_HUE} onChange={e => set({ accent: Number(e.target.value) })} /></label>
+        {data.accent !== null && <button onClick={() => set({ accent: null })}>Back to orange</button>}</div>
       <div className="group"><h3>Launch animation</h3>
         {matchMedia('(prefers-reduced-motion: reduce)').matches && <p>Reduce Motion is on in your phone’s Accessibility settings, so the logo stays still.</p>}
         <button onClick={() => { try { sessionStorage.removeItem('quiet') } catch { /* nothing to clear */ } location.reload() }}>Play it now</button>

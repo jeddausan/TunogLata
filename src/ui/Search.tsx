@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { canSearchYouTube, searchAudius, searchYouTube, youtubeId, youtubeResults, type Find } from '../lib/search'
+import { canSearchYouTube, popularAudius, searchAudius, searchYouTube, youtubeId, youtubeResults, type Find } from '../lib/search'
 import { Delete, clock, useStore } from './kit'
 
 type Result = Find[] | 'busy' | 'failed'
@@ -15,7 +15,7 @@ export function SongRow({ f, on, onOpen }: { f: Find; on: boolean; onOpen: (f: F
 }
 
 /** One box for both places. A pasted YouTube link opens right away. */
-export function Search({ open, onOpen }: { open: Find | null; onOpen: (f: Find) => void }) {
+export function Search({ open, onOpen, fresh }: { open: Find | null; onOpen: (f: Find) => void; /** No saved songs of their own. */ fresh: boolean }) {
   const { data, set } = useStore()
   const [q, setQ] = useState('')
   const [asked, setAsked] = useState('')
@@ -23,6 +23,14 @@ export function Search({ open, onOpen }: { open: Find | null; onOpen: (f: Find) 
   const [free, setFree] = useState<Result>([])
   const job = useRef<AbortController | null>(null)
   useEffect(() => () => job.current?.abort(), [])
+  const [popular, setPopular] = useState<Find[]>([])
+  const empty = fresh && !open && !asked && data.finds.length === 0
+  useEffect(() => {
+    if (!empty || popular.length) return
+    const c = new AbortController()
+    popularAudius(c.signal).then(setPopular, () => {}) // only a suggestion, so no error when offline
+    return () => c.abort()
+  }, [empty, popular.length])
 
   const link = (id: string) => { (document.activeElement as HTMLElement | null)?.blur(); setQ(''); setAsked(''); onOpen(data.finds.find(f => f.id === id) ?? { id, from: 'youtube', title: 'YouTube video', artist: '', art: '', secs: 0, page: '' }) }
   const type = (s: string) => { const id = youtubeId(s); if (id) link(id); else setQ(s) }
@@ -56,6 +64,10 @@ export function Search({ open, onOpen }: { open: Find | null; onOpen: (f: Find) 
         </>}
         <h2>Free songs on Audius</h2>
         {rows(free, 'Nothing found. Audius has independent artists, so most famous songs are only on YouTube.', 'Can’t reach Audius. Check your internet connection and search again.')}
+      </>}
+      {empty && popular.length > 0 && <>
+        <h2>Popular on Audius</h2>
+        <div className="songrows">{popular.map(f => <SongRow key={f.id} f={f} on={false} onOpen={pick} />)}</div>
       </>}
       {!asked && !open && data.finds.length > 0 && <>
         <h2>Recent songs</h2>

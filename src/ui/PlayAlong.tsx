@@ -192,7 +192,7 @@ export function PlayAlong() {
 
   return (
     <section className="page">
-      <Search open={find} onOpen={f => void openFind(f)} />
+      <Search open={find} fresh={!track && list.length === 0} onOpen={f => void openFind(f)} />
       {find?.from === 'youtube' && <Video key={find.id} find={find} onTitle={(title, artist) => { const f = { ...find, title: title.slice(0, 80), artist: artist.slice(0, 80) }; setFind(f); keep(f) }} />}
       {find && getting !== null && <><h2 className="songname">{find.title}</h2><div className="busy" role="status"><span>Loading the song… {Math.round(getting * 100)}%</span><progress value={getting} /><button className="quiet" onClick={close}>Cancel</button></div></>}
       {lost && <><p className="error" role="alert">{lost}</p><button onClick={() => void openFind(find!)}>Try again</button></>}
