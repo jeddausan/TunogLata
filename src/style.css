@@ -560,3 +560,4 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 .mixer .strip.main { background: var(--card); box-shadow: none; }
 .block .routine button:not(.stepper button) { background: none; box-shadow: none; padding: 8px 0; border-radius: 0; }
 .block .routine .stepper button:last-child { width: auto; min-width: 40px; padding: 0 8px; border-radius: var(--br); background: none; box-shadow: none; }
+.mixer button.name:not([aria-pressed=true]) { background: var(--raise); }
