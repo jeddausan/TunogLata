@@ -121,7 +121,7 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
   }
   /** Keeps this device's own track in its Recorder, whether or not the leader gets it. */
   const keep = (x: Uint8Array, started: number) => {
-    projects.put(takeProject([{ name: data.player.trim() || 'Me', wav: x }], started)).then(() => say('Your track is saved in Songs, Recorder'), () => say('No space left on this device to save your track.'))
+    projects.put(takeProject([{ name: data.player.trim() || 'Me', wav: x }], started)).then(() => say('Your track is saved in Band, Recordings'), () => say('No space left on this device to save your track.'))
   }
   const startMine = (id: string, at: number) => {
     const ready = record(at)
@@ -144,7 +144,7 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
     const takes = [...r.got].map(([k, v]) => ({ name: r.names.get(k) ?? 'Player', wav: v }))
     if (!takes.length) return say('Nothing was recorded.')
     const gone = r.missed.length ? `. Not recorded: ${r.missed.join(', ')}` : ''
-    projects.put(takeProject(takes, r.started)).then(() => say(`Saved ${takes.length} ${takes.length === 1 ? 'track' : 'tracks'} in Songs, Recorder${gone}`), () => say('No space left on this device to save the take.'))
+    projects.put(takeProject(takes, r.started)).then(() => say(`Saved ${takes.length} ${takes.length === 1 ? 'track' : 'tracks'} in Band, Recordings${gone}`), () => say('No space left on this device to save the take.'))
   }
   /** Saves once every expected take has arrived. */
   const check = () => {

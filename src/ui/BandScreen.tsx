@@ -174,7 +174,7 @@ function Recording() {
         ? <><p role="status">Getting the tracks from {band.waiting || 'the others'}…</p><button onClick={band.saveNow}>Save what has arrived</button></>
         : <button className={band.recording ? 'big live' : 'big'} onClick={band.record}>{band.recording ? 'Stop recording' : 'Record everyone'}</button>}
       {out.length > 0 && <p className="error" role="alert">Not being recorded: {out.join(', ')}. Ask them to switch on “Let the leader record me” before you start.</p>}
-      <p className="hint">{list.filter(p => p.record).length} of {list.length} others allow recording. Everyone’s tracks are saved here in Songs, Recorder, and each member also keeps their own.</p>
+      <p className="hint">{list.filter(p => p.record).length} of {list.length} others allow recording. Everyone’s tracks are saved here in Band, Recordings, and each member also keeps their own.</p>
       <Toggle label="Keep everyone on my sound" on={band.sync} onChange={band.setSync} />
     </div>
   )
@@ -204,7 +204,7 @@ function Connect({ first }: { first?: boolean }) {
           <p>Following band {band.code}. The leader controls the click.</p>
           <Toggle label="Let the leader set my sound" on={band.allowSound} onChange={on => { band.setAllowSound(on); if (on) void band.findDevices() }} />
           <Toggle label="Let the leader record me" on={band.allowRecord} onChange={band.setAllowRecord} />
-          {band.allowRecord && <p className="hint">Your own track is also saved on this device, in Songs, Recorder.</p>}
+          {band.allowRecord && <p className="hint">Your own track is also saved on this device, in Band, Recordings.</p>}
           {band.allowSound && <p className="hint">The leader can change your channel, input and output. Switch this off to get your own settings back.</p>}
           {band.recording && <p className="error" role="status">Recording your instrument now.</p>}
         </>}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readMsg } from '../src/lib/band'
 import { PART, collect, split, takeProject } from '../src/lib/mixer'
 import { clean } from '../src/lib/store'
+import { isBandTake } from '../src/lib/multi'
 
 describe('band mixer', () => {
   it('sends a take in pieces and joins it again', () => {
@@ -18,6 +19,12 @@ describe('band mixer', () => {
     expect(p.tracks.map(t => t.name)).toEqual(['Jed', 'Ana'])
     expect(p.tracks.map(t => t.blob!.size)).toEqual([50, 60])
     expect(p.tracks[0].blob!.type).toBe('audio/wav')
+  })
+  it('keeps band takes apart from your own projects', () => {
+    const p = takeProject([], 0)
+    expect(isBandTake(p)).toBe(true)
+    expect(isBandTake({ ...p, band: undefined })).toBe(true)
+    expect(isBandTake({ ...p, band: undefined, name: 'Scratchpad' })).toBe(false)
   })
   it('checks what other devices send', () => {
     expect(readMsg({ t: 'mix', fx: { eq: [99], on: true }, level: 900 })).toMatchObject({ fx: { on: true, eq: [12, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, level: 200 })

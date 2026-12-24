@@ -36,7 +36,7 @@ const NAV: { id: string; name: string; icon: string; hidden?: boolean; subs?: { 
   { id: 'chords', name: 'Detect', hidden: true, icon: 'M5 4v16M12 4v16M19 4v16M3 4h18M3 12h18M3 20h18', subs: [{ id: 'live', name: 'Key and chords' }, { id: 'tab', name: 'Bassline to tab' }] },
   { id: 'fx', name: 'Effects', hidden: true, icon: '' },
   { id: 'jam', name: 'Jam', icon: 'M4 9c0-2 3.600-3.500 8-3.500S20 7 20 9s-3.600 3.500-8 3.500S4 11 4 9zM4 9v7c0 2 3.600 3.500 8 3.500s8-1.500 8-3.500V9', subs: [{ id: 'fretboard', name: 'Chords' }, { id: 'groove', name: 'Sequencer' }, { id: 'backing', name: 'Backing' }] },
-  { id: 'band', name: 'Band', icon: 'M6 4v16M12 4v16M18 4v16M4 9h4M10 15h4M16 7h4' },
+  { id: 'band', name: 'Band', icon: 'M6 4v16M12 4v16M18 4v16M4 9h4M10 15h4M16 7h4', subs: [{ id: 'mix', name: 'Mixer' }, { id: 'takes', name: 'Recordings' }] },
   { id: 'songs', name: 'Songs', icon: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', subs: [{ id: 'play', name: 'Play along' }, { id: 'book', name: 'Songbook' }, { id: 'record', name: 'Recorder' }] },
   { id: 'practice', name: 'Practice', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 3', subs: [{ id: 'today', name: 'Today' }, { id: 'exercises', name: 'Exercises' }, { id: 'games', name: 'Games' }] },
 ]
@@ -50,7 +50,7 @@ export function App() {
 
   const [page, setPage] = useState('home')
   const [open, setOpen] = useState('')
-  const [subs, setSubs] = useState<Record<string, string>>({ chords: 'live', jam: 'fretboard', songs: 'play', practice: 'today' })
+  const [subs, setSubs] = useState<Record<string, string>>({ chords: 'live', band: 'mix', jam: 'fretboard', songs: 'play', practice: 'today' })
   const go = useCallback((p: string, what = '') => { const [a, b] = p.split('/'); setPage(a); setOpen(what); if (b) setSubs(s => ({ ...s, [a]: b })); scrollTo(0, 0) }, [])
   const [settings, setSettings] = useState(false)
   const [msg, setMsg] = useState('')
@@ -157,7 +157,8 @@ export function App() {
         {page === 'home' && <Home metro={ctl} timer={timer} />}
         {page === 'fx' && <Effects />}
         {page === 'tuner' && <Tuner />}
-        {page === 'band' && <BandScreen />}
+        {sub === 'mix' && <BandScreen />}
+        {sub === 'takes' && <Studio band />}
         {page === 'metronome' && <Metronome ctl={ctl} />}
         {sub === 'live' && <Detector />}
         {sub === 'tab' && <BassTab />}

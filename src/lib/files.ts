@@ -2,7 +2,7 @@ import type { Project } from './multi'
 import { protect, worthKeeping } from './storage'
 
 /** Recordings and practice songs are kept on the device in IndexedDB. */
-export interface Take { id: string; name: string; date: number; secs: number; blob: Blob }
+export interface Take { id: string; name: string; date: number; secs: number; blob: Blob; band?: boolean }
 export interface Track { id: string; name: string; date: number; blob: Blob }
 
 function open(): Promise<IDBDatabase> {
