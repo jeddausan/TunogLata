@@ -19,7 +19,7 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-padding: 80px 0 144px; -webkit-text-size-adjust: 100%; background: var(--bg); }
-body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink); font: 500 14px/1.5 'Inter Variable', system-ui, sans-serif; overflow-x: clip; overscroll-behavior-y: none; }
+body { margin: 0; min-height: calc(100dvh / var(--zoom)); background: var(--bg); color: var(--ink); font: 500 14px/1.5 'Inter Variable', system-ui, sans-serif; overflow-x: clip; overscroll-behavior-y: none; }
 h1, h2, h3, p { margin: 0; }
 h2 { font-size: 16px; font-weight: 700; margin-top: 0; letter-spacing: -.01em; }
 h3 { font-size: 13px; font-weight: 600; color: var(--dim); }
@@ -117,7 +117,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .rowmain span { font-weight: 500; font-size: 12px; opacity: .85; }
 .saveas { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 
-dialog { border: 0; padding: 0; width: 100%; max-width: 560px; max-height: 88dvh; margin: auto auto 0; background: var(--bg); color: var(--ink); border-radius: 24px 24px 0 0; }
+dialog { border: 0; padding: 0; width: 100%; max-width: 560px; max-height: calc(88dvh / var(--zoom)); margin: auto auto 0; background: var(--bg); color: var(--ink); border-radius: 24px 24px 0 0; }
 /* Panels grow out of the button that opened them; --ox and --oy are that button's place. */
 dialog[open] { animation: grow .25s var(--out-ease) backwards; transform-origin: var(--ox, 50%) var(--oy, 100%); }
 dialog[open]::backdrop { animation: show .2s ease-out backwards; }
@@ -149,7 +149,7 @@ dialog::backdrop { background: var(--veil); backdrop-filter: blur(4px); }
 .sheet h2 { font-size: 20px; margin: 0; font-weight: 800; letter-spacing: -.03em; }
 .group { display: grid; gap: 8px; }
 .group + .group { margin-top: 16px; }
-.toast { position: fixed; left: 50%; bottom: calc(16px + var(--nav) + 72px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--sel); color: var(--on-sel); font-weight: 650; padding: 16px 24px; border-radius: 32px; z-index: 20; width: max-content; max-width: 90vw; }
+.toast { position: fixed; left: 50%; bottom: calc(16px + var(--nav) + 72px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--sel); color: var(--on-sel); font-weight: 650; padding: 16px 24px; border-radius: 32px; z-index: 20; width: max-content; max-width: 90vw / var(--zoom); }
 
 .readout { text-align: center; display: grid; gap: 8px; }
 .status { font-size: 15px; font-weight: 700; } .status.ok { color: var(--good); }
@@ -259,7 +259,7 @@ progress::-webkit-progress-bar { background: var(--deep); } progress::-webkit-pr
 .timeline button { display: grid; text-align: left; padding: 8px 16px; line-height: 1.25; } .timeline span { font-size: 11px; font-weight: 500; opacity: .85; } .timeline strong { font-size: 17px; }
 .timeline [aria-current=true] { background: var(--main); color: var(--dark); }
 
-.stage { max-width: none; max-height: none; width: 100vw; height: 100dvh; margin: 0; background: var(--deep); border-radius: 0; }
+.stage { max-width: none; max-height: none; width: calc(100vw / var(--zoom)); height: calc(100dvh / var(--zoom)); margin: 0; background: var(--deep); border-radius: 0; }
 .stage[open] { display: flex; flex-direction: column; animation: none; }
 .stage header, .stage footer { display: grid; gap: 8px; padding: 16px; background: var(--card); }
 .stage header { padding-top: max(16px, env(safe-area-inset-top)); border-bottom: 1px solid var(--edge); } .stage footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--edge); }
@@ -529,3 +529,18 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 /* The fade behind the bottom buttons runs the whole width, so it has no side edges on wider screens. */
 .dock { background: none; }
 .dock::before { content: ''; position: absolute; inset: 0 -100vw; z-index: -1; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 82%, transparent) 34%); }
+
+/* Short laptop screens: tighten the tuner and metronome so nothing hides behind the bottom button. */
+@media (min-width: 960px) and (min-height: 560px) and (max-height: 780px) {
+  .page.tuner .wave { height: 40px; }
+  main:has(.page:is(.tuner, .metro)) .pagetitle { margin-bottom: 8px; }
+  .page.metro, .page.metro > .col { gap: 8px; }
+  .page.metro .col > * { margin-block: 0; }
+}
+
+/* Big screens: everything is drawn larger. Sizes tied to the window are divided back. */
+:root { --zoom: 1; }
+@media (min-width: 1700px) and (min-height: 880px) { :root { --zoom: 1.15; } }
+@media (min-width: 1880px) and (min-height: 940px) { :root { --zoom: 1.25; } }
+:root { zoom: var(--zoom); }
+#splash { zoom: calc(1 / var(--zoom)); }
