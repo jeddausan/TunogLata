@@ -26,12 +26,11 @@ export function Today({ timer }: { timer: TimerControl }) {
   const top = Math.max(data.goal, ...days.map(d => d.min)), week = days.reduce((a, d) => a + d.min, 0)
   const fastest = (from: number) => Math.max(0, ...Array.from({ length: 7 }, (_, i) => data.tempos[dayKey(day(from + i))] ?? 0))
   const now = fastest(0), before = fastest(-7), gain = now && before ? now - before : null
-  const left = data.routine.filter(r => timer.spent(r.id) < r.min * 60)
   return (
     <section className="page split">
       <div className="col">
-      <div className="card"><strong>Daily Goal: {data.goal}m</strong><div className="today"><Ring size={96} value={today / data.goal}>{null}</Ring><div><b className="done">{Math.floor(today)}m</b><small>/ {data.goal}m ({Math.round((today / data.goal) * 100)}%)</small><small>Streak: <em>{n} {n === 1 ? 'Day' : 'Days'}{n > 0 && ' 🔥'}</em></small></div></div></div>
-      <div className="card"><div className="between"><strong>Today’s Routine</strong><button className="quiet" onClick={() => setEdit(!edit)}>{edit ? 'Done' : 'Edit'}</button></div>
+      <div className="block today"><Ring size={96} value={today / data.goal}>{null}</Ring><div><h2>Today</h2><p><b className="done">{Math.floor(today)}</b> of {data.goal} min</p>{n > 0 && <small>{n} {n === 1 ? 'day' : 'days'} in a row</small>}</div></div>
+      <div className="block"><div className="between"><h2>Routine</h2><button className="quiet" onClick={() => setEdit(!edit)}>{edit ? 'Done' : 'Edit'}</button></div>
         <ol className="routine">{data.routine.map(r => {
           const secs = timer.spent(r.id), full = secs >= r.min * 60, on = timer.on && timer.item === r.id
           return <li key={r.id} className={full ? 'full' : on ? 'on' : ''}>
@@ -42,9 +41,11 @@ export function Today({ timer }: { timer: TimerControl }) {
         {edit && <Stepper label="Daily goal" unit="m" value={data.goal} min={5} max={240} step={5} onChange={goal => set({ goal })} />}</div>
       </div>
       <div className="col">
-      <div className="card"><div className="between"><strong>Practice History</strong><small><b>{(week / 60).toFixed(1)}h</b> this week</small></div>
-        <div className="week">{days.map(d => <div key={d.k} className={d.min ? '' : 'none'}><b>{Math.round(d.min) || ''}</b><i style={{ height: `${(d.min / top) * 96}px` }} /><span>{d.name}</span></div>)}</div></div>
-      <div className="card between"><small>BPM progression: <b>{gain === null ? (now ? `${now} bpm` : 'none yet') : `${gain > 0 ? '+' : ''}${gain} bpm`}</b></small><small>Focus areas: <b>{left.length} {left.length === 1 ? 'item' : 'items'}</b></small></div>
+      <div className="block"><div className="between"><h2>This week</h2>{week > 0 && <small>{(week / 60).toFixed(1)} hours</small>}</div>
+        {week > 0 ? <div className="week">{days.map(d => <div key={d.k} className={d.min ? '' : 'none'}><b>{Math.round(d.min) || ''}</b><i style={{ height: `${(d.min / top) * 96}px` }} /><span>{d.name}</span></div>)}</div>
+          : <p className="hint">Nothing yet. Start a session and it shows here.</p>}
+        {now > 0 && <p className="hint">Fastest tempo: {now} bpm{gain === null ? '' : `, ${gain > 0 ? '+' : ''}${gain} on last week`}</p>}
+      </div>
       </div>
       <div className="dock"><button className={timer.on ? 'big live' : 'big'} onClick={timer.toggle}><Icon d={timer.on ? STOP : PLAY} />{timer.on ? `Stop Session ${clock(timer.secs)}` : 'Start Session'}</button></div>
     </section>
