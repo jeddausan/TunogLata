@@ -110,16 +110,16 @@ export function Tuner() {
       </div>
       </div>
       <div className="col">
-      {mode === 'mic' && <div className="card new">
+      {mode === 'mic' && <div className="block new">
         <Toggle label="Auto Mode" on={locked === null} onChange={v => { setLocked(v ? null : reading?.stringIndex ?? 0); smooth.current.reset(); setReading(null) }} />
         <p className="hint">{locked === null ? 'Finds the string for you. Tap a string to lock onto it.' : `Listening only for the ${noteName(tuning.notes[locked])} string.`}</p>
         <Slider label="Mic Gain" unit="%" min={50} max={400} step={10} value={Math.round(data.micGain * 100)} onChange={v => { set({ micGain: v / 100 }); if (micRef.current) micRef.current.gain.gain.value = v / 100 }} />
       </div>}
       {error && <p className="error" role="alert">{error}</p>}
       <Seg start label="Tuning method" value={mode} options={[{ id: 'mic', name: 'Microphone' }, { id: 'tones', name: 'Reference tones' }]} onChange={m => { quiet(); setMode(m) }} />
-      <div className="info new">
-        <button className="card" onClick={() => setChoosing(true)}><small>Tuning</small><strong>{tuning.name}</strong><small>{tuning.group}</small></button>
-        <button className="card" onClick={() => setRef(true)}><small>Reference</small><strong>{data.a4} Hz</strong><small>Concert pitch A</small></button>
+      <div className="settings new">
+        <button onClick={() => setChoosing(true)}><small>Tuning</small><strong>{tuning.name}</strong><small>{tuning.group}</small></button>
+        <button onClick={() => setRef(true)}><small>Reference</small><strong>{data.a4} Hz</strong><small>Concert pitch A</small></button>
       </div>
       </div>
       {mode === 'mic' && <div className="dock"><button className={mic ? 'big live' : 'big'} disabled={opening} onClick={listen}>{mic ? 'Stop listening' : opening ? 'Opening microphone…' : 'Start tuning'}</button></div>}

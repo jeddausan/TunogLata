@@ -69,7 +69,7 @@ export function Fretboard() {
   return (
     <section className="page split">
       <div className="col">
-      <div className="card head3 picks">
+      <div className="head3 picks">
         <Pick label="Key" value={root} onChange={v => set(d => ({ fret: { ...d.fret, root: Number(v) } }))}>{NOTE_NAMES.map((n, i) => <option key={n} value={i}>{n}</option>)}</Pick>
         <Pick label="Type" value={shape} onChange={v => set(d => ({ fret: { ...d.fret, shape: v } }))}>
           <optgroup label="Scales">{SCALES.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup><optgroup label="Arpeggios">{ARPEGGIOS.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
@@ -87,8 +87,8 @@ export function Fretboard() {
       {chord && <p className="hint">Circles with numbers are the chord: which finger to use, O for an open string. Orange is the root. Gray notes are the rest of the scale.</p>}
       </div>
       <div className="col">
-      {chord && <div className="card new"><strong>Chord Voicings</strong><div className="sounds">{VOICINGS.map(v => <button key={v.id} role="radio" aria-checked={voice === v.id} onClick={() => { setVoice(v.id); strum(v.id) }}>{v.name}<Icon d={SPEAKER} /></button>)}</div></div>}
-      <div className="card"><div className="between"><strong>Progression Builder</strong><button className="round" aria-label={playing ? 'Stop progression' : 'Play progression'} disabled={!data.prog.length} onClick={jam}><Icon d={playing ? STOP : PLAY} /></button></div>
+      {chord && <div className="block new"><h2>Chord voicings</h2><div className="sounds">{VOICINGS.map(v => <button key={v.id} role="radio" aria-checked={voice === v.id} onClick={() => { setVoice(v.id); strum(v.id) }}>{v.name}<Icon d={SPEAKER} /></button>)}</div></div>}
+      <div className="block"><div className="between"><h2>Progression</h2><button className="round" aria-label={playing ? 'Stop progression' : 'Play progression'} disabled={!data.prog.length} onClick={jam}><Icon d={playing ? STOP : PLAY} /></button></div>
         <div className="prog">{data.prog.map((c, i) => <button key={i} className={step === i ? 'now' : ''} aria-label={`${text(chords[c])}, tap to remove`} onClick={() => set(d => ({ prog: d.prog.filter((_, k) => k !== i) }))}>{text(chords[c])}</button>)}{data.prog.length < 16 && <button className="add" aria-label="Add a chord" onClick={() => setAdding(true)}>+</button>}</div>
         <small>Tap a chord to remove it.</small>
         <button disabled={!data.prog.length} onClick={() => { const names = data.prog.map(c => { const k = chords[c]; return spell(k.root, { root, minor }).replace('♭', 'b').replace('♯', '#') + k.suffix }); set(d => ({ backing: { ...d.backing, text: `| ${names.join(' | ')} |` } })); go('jam/backing') }}>Open in Backing</button></div>
