@@ -27,6 +27,7 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 - Wide screens (960px and up, at least 560px tall): the tools are a side menu and screens marked `split` show two `.col` columns. Below that, the phone layout; check both.
 - `tests/spacing.test.ts` checks many of these rules.
 - No generic AI-template looks (Jed's standard): every element has a job; lists and hairlines before cards; no decoration, stats or motion that do nothing. The background is a quiet navy shade, not flat and without coloured glows.
+- The phone's bottom bar holds at most five tools (Jed's rule): Home, Tuner, Metronome, Band, Songs. Jam and Practice are reached from Home; the laptop side menu lists all seven.
 - Simple words in the UI, and errors that say what to do next.
 
 ## Things that are easy to break

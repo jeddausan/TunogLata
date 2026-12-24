@@ -29,6 +29,8 @@ import { pluck } from './lib/synth'
 import { Exercises, Games, Today } from './ui/Practice'
 import { Settings } from './ui/Settings'
 
+// The phone's bottom bar holds five tools. These are reached from Home there, and the side menu on wide screens shows them.
+const ON_HOME = ['jam', 'practice']
 const NAV: { id: string; name: string; icon: string; hidden?: boolean; subs?: { id: string; name: string }[] }[] = [
   { id: 'home', name: 'Home', icon: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' },
   { id: 'tuner', name: 'Tuner', icon: 'M8 3v7a4 4 0 0 0 8 0V3M12 14v7' },
@@ -173,7 +175,7 @@ export function App() {
         {sub === 'exercises' && <Exercises />}
         {sub === 'games' && <Games />}
       </main>
-      <nav aria-label="Tools">{NAV.filter(n => !n.hidden).map(n => <button key={n.id} aria-current={n.id === (here.hidden ? 'home' : page) ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}</nav>
+      <nav aria-label="Tools">{NAV.filter(n => !n.hidden).map(n => <button key={n.id} className={ON_HOME.includes(n.id) ? 'extra' : n.id === 'home' && ON_HOME.includes(page) ? 'standin' : undefined} aria-current={n.id === (here.hidden ? 'home' : page) ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}</nav>
       {settings && <Settings onClose={() => setSettings(false)} install={install ? () => { void install.prompt(); setInstall(null) } : null} />}
       {msg && <div className="toast" role="status">{msg}</div>}
     </BandProvider>
