@@ -214,3 +214,5 @@ progress::-webkit-progress-bar { background: var(--deep); } progress::-webkit-pr
 .score { display: flex; justify-content: space-between; color: var(--dim); } .score b { font-size: 24px; color: var(--main); margin-left: 6px; }
 .answers { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; } .answers .ok { background: var(--aqua); color: var(--dark); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+@media (max-width: 350px) { nav button { padding-inline: 1px; font-size: 11px; } }
