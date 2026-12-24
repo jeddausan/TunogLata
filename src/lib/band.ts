@@ -13,7 +13,7 @@ export type Msg =
   | { t: 'song'; title: string; body: string }
   | ({ t: 'stuff' } & Stuff)
   /** A player tells the leader who they are, what they allow and how they sound. */
-  | { t: 'me'; name: string; sound: boolean; record: boolean; fx: Fx; level: number }
+  | { t: 'me'; name: string; sound: boolean; record: boolean; fx: Fx; level: number; lag: number | null }
   /** The leader changes a player's sound. */
   | { t: 'mix'; fx: Fx; level: number }
   /** Start or stop recording at `at` on the leader's clock. */
@@ -40,7 +40,7 @@ export function readMsg(raw: any): Msg | null {
     case 'me': case 'mix': {
       const c = clean({ fx: raw.fx, monitor: raw.level })
       return raw.t === 'mix' ? { t: 'mix', fx: c.fx, level: c.monitor }
-        : { t: 'me', name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 30) : '', sound: raw.sound === true, record: raw.record === true, fx: c.fx, level: c.monitor }
+        : { t: 'me', name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 30) : '', sound: raw.sound === true, record: raw.record === true, fx: c.fx, level: c.monitor, lag: num(raw.lag) && raw.lag >= 0 && raw.lag <= 700 ? raw.lag : null }
     }
     case 'rec': return typeof raw.id === 'string' && num(raw.at) ? { t: 'rec', id: raw.id.slice(0, 20), on: raw.on === true, at: raw.at } : null
     case 'none': return typeof raw.id === 'string' ? { t: 'none', id: raw.id.slice(0, 20) } : null

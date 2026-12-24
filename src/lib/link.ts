@@ -1,8 +1,8 @@
 /** Connects devices through a 6-digit code. PeerJS introduces them; no account, key or database. */
 import { newCode, readMsg, type Msg } from './band'
 
-export interface Link { code: string; /** Without `to`, the leader sends to everyone. */ send: (m: Msg, to?: string) => void; close: () => void }
-export interface Events { message: (m: Msg, reply: (m: Msg) => void, from: string) => void; /** Devices connected to this one. */ count: (n: number, ids: string[]) => void; lost: () => void }
+export interface Link { code: string; /** Without `to`, the leader sends to everyone. */ send: (m: Msg, to?: string) => void; close: () => void; /** Leader only: live sound to one player, answered with theirs. */ call?: (to: string, out: MediaStream) => Promise<MediaStream> }
+export interface Events { message: (m: Msg, reply: (m: Msg) => void, from: string) => void; /** Devices connected to this one. */ count: (n: number, ids: string[]) => void; lost: () => void; /** Follower only: makes the stream that repeats the leader's sound. */ echo?: () => { stream: MediaStream; hear: (s: MediaStream) => void; close: () => void } }
 
 const NOBODY = 'No device is showing that code. Check it and try again.'
 const OFFLINE = 'Can’t reach the pairing service. Check your internet connection and try again.'
@@ -13,6 +13,11 @@ const QUIET = 30_000
 const LOCAL: string = import.meta.env.VITE_SYNC_SERVER ?? ''
 const options = () => (LOCAL ? { host: LOCAL.split(':')[0], port: Number(LOCAL.split(':')[1]), path: '/', secure: false } : {})
 const name = (code: string) => `tunoglata-${code}`
+
+/** Asks the receiving end to hold sound as briefly as it can. */
+function hurry(call: import('peerjs').MediaConnection) {
+  for (const r of call.peerConnection?.getReceivers() ?? []) try { Object.assign(r, { jitterBufferTarget: 0, playoutDelayHint: 0 }) } catch { /* not supported */ }
+}
 
 async function makePeer(id?: string) {
   const { Peer } = await import('peerjs')
@@ -44,6 +49,12 @@ export async function lead(on: Events, tries = 3): Promise<Link> {
     code,
     send: (m, to) => { for (const c of seen.keys()) if (!to || c.peer === to) void c.send(m) },
     close: () => { clearInterval(prune); seen.clear(); peer.destroy() },
+    call: (to, out) => new Promise((ok, no) => {
+      const call = peer.call(to, out)
+      const limit = setTimeout(() => { call.close(); no(new Error('No sound came back. Try again.')) }, 15000)
+      call.on('stream', s => { clearTimeout(limit); hurry(call); ok(s) })
+      call.on('error', () => { clearTimeout(limit); no(new Error('The sound connection failed.')) })
+    }),
   }
 }
 
@@ -57,6 +68,14 @@ export async function join(code: string, on: Events): Promise<Link> {
     const lost = () => { if (!done) { close(); on.lost() } }
     let joined = false
     peer.on('error', e => { if (!joined) fail(e.type === 'peer-unavailable' ? NOBODY : OFFLINE) })
+    peer.on('call', call => {
+      // Only the leader is answered. The sound is sent straight back and never played here.
+      if (call.peer !== name(code) || !on.echo) return
+      const back = on.echo()
+      call.answer(back.stream)
+      call.on('stream', s => { hurry(call); back.hear(s) })
+      call.on('close', back.close)
+    })
     peer.on('open', () => {
       const c = peer.connect(name(code), { reliable: true })
       c.on('open', () => {
