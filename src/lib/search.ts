@@ -4,7 +4,7 @@ export interface Find { id: string; from: 'youtube' | 'audius'; title: string; a
 const KEY: string = import.meta.env.VITE_YOUTUBE_KEY ?? ''
 /** Without a key YouTube lets apps play videos, but not search for them. */
 export const canSearchYouTube = KEY !== ''
-const API = 'https://api.audius.co/v1', APP = 'app_name=TunogLata'
+const API = 'https://api.audius.co/v1', APP = 'app_name=KYVON'
 
 /** The video in a YouTube link, or null when the text is not one. */
 export function youtubeId(text: string): string | null {

@@ -15,7 +15,7 @@ export default defineConfig({
       includeAssets: ['icon-180.png'],
       workbox: { globPatterns: ['**/*.{js,css,html,woff2,png}'], globIgnores: ['launch/**'] },
       manifest: {
-        name: 'TunogLata', short_name: 'TunogLata',
+        name: 'KYVON', short_name: 'KYVON',
         description: 'Practice toolkit for bass players: tuner, metronome, chord detector, grooves and more. Works offline.',
         display: 'standalone', start_url: './', scope: './',
         background_color: '#0f1115', theme_color: '#0f1115',
