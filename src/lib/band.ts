@@ -1,6 +1,8 @@
 /** What devices playing together tell each other, and what to make of it. */
 import { clean, newId, type AppData, type SavedGroove, type Setlist, type Song } from './store'
 import type { MetroConfig } from './rhythm'
+import type { Fx } from './fx'
+import { MAX_PARTS, PART, type Part } from './mixer'
 
 export interface Stuff { songs: Song[]; setlists: Setlist[]; grooves: SavedGroove[] }
 export type Msg =
@@ -10,6 +12,15 @@ export type Msg =
   | { t: 'beat'; playing: boolean; config: MetroConfig; at: number; beat: number; bar: number }
   | { t: 'song'; title: string; body: string }
   | ({ t: 'stuff' } & Stuff)
+  /** A player tells the leader who they are, what they allow and how they sound. */
+  | { t: 'me'; name: string; sound: boolean; record: boolean; fx: Fx; level: number }
+  /** The leader changes a player's sound. */
+  | { t: 'mix'; fx: Fx; level: number }
+  /** Start or stop recording at `at` on the leader's clock. */
+  | { t: 'rec'; id: string; on: boolean; at: number }
+  | Part
+  /** A player couldn't record. */
+  | { t: 'none'; id: string }
 
 export const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0')
 /** Milliseconds on a clock that doesn't jump while the app is open. */
@@ -26,6 +37,18 @@ export function readMsg(raw: any): Msg | null {
       ? { t: 'beat', playing: raw.playing === true, config: clean({ metro: raw.config }).metro, at: raw.at, beat: raw.beat, bar: raw.bar } : null
     case 'song': return typeof raw.title === 'string' && typeof raw.body === 'string' ? { t: 'song', title: raw.title.slice(0, 80), body: raw.body.slice(0, 100000) } : null
     case 'stuff': { const c = clean({ songs: raw.songs, setlists: raw.setlists, grooves: raw.grooves }); return { t: 'stuff', songs: c.songs, setlists: c.setlists, grooves: c.grooves } }
+    case 'me': case 'mix': {
+      const c = clean({ fx: raw.fx, monitor: raw.level })
+      return raw.t === 'mix' ? { t: 'mix', fx: c.fx, level: c.monitor }
+        : { t: 'me', name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 30) : '', sound: raw.sound === true, record: raw.record === true, fx: c.fx, level: c.monitor }
+    }
+    case 'rec': return typeof raw.id === 'string' && num(raw.at) ? { t: 'rec', id: raw.id.slice(0, 20), on: raw.on === true, at: raw.at } : null
+    case 'none': return typeof raw.id === 'string' ? { t: 'none', id: raw.id.slice(0, 20) } : null
+    case 'part': {
+      const data = raw.data instanceof ArrayBuffer ? new Uint8Array(raw.data) : raw.data instanceof Uint8Array ? raw.data : null
+      const ok = typeof raw.id === 'string' && Number.isInteger(raw.i) && Number.isInteger(raw.n) && raw.i >= 0 && raw.i < raw.n && raw.n <= MAX_PARTS && data && data.length <= PART
+      return ok ? { t: 'part', id: raw.id.slice(0, 20), i: raw.i, n: raw.n, data: data! } : null
+    }
     default: return null
   }
 }

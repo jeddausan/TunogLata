@@ -17,6 +17,8 @@ A practice toolkit for bass players and other musicians. It runs in the browser,
 
 Settings > Play together connects devices with a 6-digit code. The leader's metronome and open song show on the others, and songs, setlists and grooves can be sent across. [PeerJS](https://peerjs.com)'s free service introduces the devices; no account or database. Pairing needs internet.
 
+The leader also has a band mixer (each player's preset, EQ, compressor, reverb and volume) and can record every player at once; each device records its own instrument and sends it over, and the tracks arrive in Songs > Recorder. Players must switch on permission for both.
+
 ## Website
 
 Every push to `main` tests, builds and publishes the site through `.github/workflows/pages.yml`. In the repository, set **Settings > Pages > Source** to **GitHub Actions**. On GitHub's free plan the repository must be public.

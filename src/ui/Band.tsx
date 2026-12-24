@@ -1,13 +1,18 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { bestOffset, merge, readMsg, summary, wall, type Msg, type Stuff } from '../lib/band'
+import { bestOffset, merge, newCode, summary, wall, type Msg, type Stuff } from '../lib/band'
 import { join, lead, type Link } from '../lib/link'
-import { audio } from '../lib/audio'
+import { audio, openMic, capture } from '../lib/audio'
 import type { MetroConfig } from '../lib/rhythm'
 import { transposeSheet } from '../lib/theory'
 import { useWakeLock } from '../lib/wake'
 import type { Song } from '../lib/store'
 import { SheetText } from './Songbook'
-import { Sheet, useStore } from './kit'
+import { BandMixer, type Player } from './BandMixer'
+import { Sheet, Toggle, useStore } from './kit'
+import { LIMIT_SECS, collect, split, takeProject } from '../lib/mixer'
+import { projects } from '../lib/files'
+import { wav } from '../lib/shift'
+import type { Fx } from '../lib/fx'
 
 /** What the band needs from the metronome. Times are on the audio clock. */
 export interface Click4Band {
@@ -25,6 +30,9 @@ export interface Band {
   role: 'lead' | 'follow' | null; code: string; count: number; busy: boolean; error: string; bpm: number | null
   start: () => void; join: (code: string) => void; leave: () => void; sendStuff: () => void
   showSong: (song: Song | null) => void
+  /** What a follower lets the leader do. */
+  allowSound: boolean; allowRecord: boolean; setAllowSound: (on: boolean) => void; setAllowRecord: (on: boolean) => void
+  recording: boolean; openMixer: () => void
 }
 export const BandContext = createContext<Band>(null!)
 export const useBand = () => useContext(BandContext)
@@ -47,12 +55,96 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
   const playing = useRef(false)
   const shown = useRef('')
   const session = useRef(0)
+  const [players, setPlayers] = useState<Record<string, Player>>({})
+  const [mixer, setMixer] = useState(false)
+  const [sync, setSync] = useState(false)
+  const [allowSound, setSound] = useState(false)
+  const [allowRecord, setRecord] = useState(false)
+  const [recording, setRecording] = useState(false)
+  const [waiting, setWaiting] = useState<string | null>(null)
+  const allow = useRef({ sound: false, record: false })
+  /** The follower's own sound, kept while the leader is changing it. */
+  const own = useRef<{ fx: Fx; monitor: number } | null>(null)
+  const mine = useRef<{ id: string; done: (at: number) => Promise<Uint8Array | null> } | null>(null)
+  const round = useRef<{ id: string; started: number; names: Map<string, string>; parts: Map<string, Map<number, Uint8Array>>; got: Map<string, Uint8Array>; over: boolean } | null>(null)
+  const myName = data.player.trim()
+
+  const restore = () => { if (own.current) { set(own.current); own.current = null } }
+
+  /** Records this device's input from `at`, a time on this device's clock. */
+  const record = async (at: number) => {
+    const c = audio(), t0 = c.currentTime + (at - wall()) / 1000, delay = (data.delay ?? 120) / 1000
+    const mic = await openMic(), cap = await capture(mic)
+    return async (end: number) => {
+      const t1 = c.currentTime + (end - wall()) / 1000
+      for (let i = 0; i < 80 && cap.until() < t1 + delay; i++) await new Promise(r => setTimeout(r, 50))
+      // What was played reached the app a little late, so it is moved back by this device's measured delay.
+      const x = cap.read(t0 + delay, Math.max(t0, Math.min(t1, t0 + LIMIT_SECS)) + delay)
+      cap.close(); mic.close()
+      return x.length > cap.rate * 0.2 ? new Uint8Array(await wav([x], cap.rate).arrayBuffer()) : null
+    }
+  }
+  const startMine = (id: string, at: number) => {
+    const ready = record(at)
+    mine.current = { id, done: async end => (await ready)(end) }
+    setRecording(true)
+    return ready
+  }
+  const stopMine = async (at: number) => {
+    const m = mine.current; mine.current = null; setRecording(false)
+    return m ? m.done(at).catch(() => null) : null
+  }
+
+  const saveRound = () => {
+    const r = round.current
+    if (!r) return
+    round.current = null; setWaiting(null)
+    const takes = [...r.got].map(([k, v]) => ({ name: r.names.get(k) ?? 'Player', wav: v }))
+    if (!takes.length) return say('Nothing was recorded.')
+    projects.put(takeProject(takes, r.started)).then(() => say(`Saved ${takes.length} ${takes.length === 1 ? 'track' : 'tracks'} in Songs, Recorder`), () => say('No space left on this device to save the take.'))
+  }
+  /** Saves once every expected take has arrived. */
+  const check = () => {
+    const r = round.current
+    if (!r?.over) return
+    const left = [...r.names].filter(([k]) => !r.got.has(k))
+    if (!left.length) return saveRound()
+    setWaiting(left.map(([k, n]) => { const p = r.parts.get(k); return p ? `${n} (${p.size} parts in)` : n }).join(', '))
+  }
+  const recordBand = async () => {
+    const r = round.current
+    if (r && !r.over) {
+      const at = wall() + 300
+      link.current?.send({ t: 'rec', id: r.id, on: false, at })
+      r.over = true
+      const me = await stopMine(at)
+      if (me) r.got.set('me', me); else r.names.delete('me')
+      return check()
+    }
+    if (r) return
+    const id = newCode(), at = wall() + 1500
+    const names = new Map(Object.entries(players).filter(([, p]) => p.record).map(([k, p], i) => [k, p.name || `Player ${i + 2}`]))
+    const next = { id, started: Date.now(), names, parts: new Map(), got: new Map(), over: false }
+    round.current = next
+    link.current?.send({ t: 'rec', id, on: true, at })
+    names.set('me', myName || 'Leader')
+    try { await startMine(id, at) } catch { mine.current = null; setRecording(false); names.delete('me'); say('This device can’t use its microphone, so only the others are recording.') }
+  }
+  const recordRef = useRef(recordBand); recordRef.current = recordBand
+  // A take stops by itself at the limit, so memory can't fill up.
+  useEffect(() => {
+    if (!recording || role !== 'lead') return
+    const t = setTimeout(() => void recordRef.current(), (LIMIT_SECS + 2) * 1000)
+    return () => clearTimeout(t)
+  }, [recording, role])
 
   const leave = () => {
     session.current++
     link.current?.close(); link.current = null
     if (playing.current) clicks.current.stop()
     playing.current = false; clicks.current.follow(null); clicks.current.lock(false)
+    restore(); void stopMine(wall()); round.current = null; setWaiting(null); setPlayers({}); setMixer(false); setSync(false)
+    allow.current = { sound: false, record: false }; setSound(false); setRecord(false)
     pings.current = []; song.current = { title: '', body: '' }; shown.current = ''
     setRole(null); setCode(''); setCount(0); setBpm(null); setSheet(null); setBusy(false)
   }
@@ -68,7 +160,18 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
   const beatRef = useRef(beat); beatRef.current = beat
 
   const follow = (m: Msg) => {
-    if (m.t === 'pong') {
+    if (m.t === 'mix') {
+      if (!allow.current.sound) return
+      set(d => { own.current ??= { fx: d.fx, monitor: d.monitor }; return { fx: m.fx, monitor: m.level } })
+    } else if (m.t === 'rec') {
+      const at = m.at - bestOffset(pings.current.length ? pings.current : [{ a: 0, b: 0, c: 0 }])
+      if (m.on) {
+        if (!allow.current.record) return void link.current?.send({ t: 'none', id: m.id })
+        void startMine(m.id, at).catch(() => { mine.current = null; setRecording(false); link.current?.send({ t: 'none', id: m.id }) })
+      } else if (mine.current?.id === m.id) {
+        void stopMine(at).then(x => { if (!x) link.current?.send({ t: 'none', id: m.id }); else for (const p of split(m.id, x)) link.current?.send(p) })
+      }
+    } else if (m.t === 'pong') {
       pings.current = [...pings.current, { a: m.a, b: m.b, c: wall() }].slice(-8)
     } else if (m.t === 'song') {
       // The leader repeats the song for late joiners, so only a change brings it back after Close.
@@ -85,6 +188,8 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
     }
   }
 
+  const followRef = useRef(follow); followRef.current = follow
+
   const open = async (as: 'lead' | 'follow', what: (mine: () => boolean) => Promise<Link>) => {
     leave()
     const id = session.current, mine = () => session.current === id
@@ -96,22 +201,48 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
     } catch (e) { if (mine()) { setBusy(false); setError((e as Error).message) } }
   }
   const start = () => { void open('lead', mine => lead({
-    message: (m, reply) => {
+    message: (m, reply, from) => {
       if (!mine()) return
+      if (m.t === 'me') setPlayers(p => ({ ...p, [from]: { name: m.name, sound: m.sound, record: m.record, fx: m.fx, level: m.level } }))
+      const r = round.current
+      if (r && m.t === 'part' && m.id === r.id && r.names.has(from)) {
+        const box = r.parts.get(from) ?? new Map(); r.parts.set(from, box)
+        const whole = collect(box, m); if (whole) r.got.set(from, whole)
+        check()
+      }
+      if (r && m.t === 'none' && m.id === r.id) { r.names.delete(from); say('One player couldn’t record.'); check() }
       if (m.t === 'ping') { reply({ t: 'pong', a: m.a, b: wall() }); if (song.current.title) reply({ t: 'song', ...song.current }) }
       if (m.t === 'stuff') setOffer(m)
     },
-    count: n => { if (mine()) setCount(n) },
+    count: (n, ids) => {
+      if (!mine()) return
+      setCount(n); setPlayers(p => Object.fromEntries(Object.entries(p).filter(([k]) => ids.includes(k))))
+      const r = round.current
+      if (r) { for (const k of r.names.keys()) if (k !== 'me' && !ids.includes(k) && !r.got.has(k)) r.names.delete(k); check() }
+    },
     lost: () => {},
   })) }
   const joinBand = (typed: string) => {
     audio() // iPhone only allows sound that starts from a tap, and this is the tap
     void open('follow', mine => join(typed, {
-      message: m => { if (!mine()) return; if (m.t === 'stuff') setOffer(m); else follow(m) },
+      message: m => { if (!mine()) return; if (m.t === 'stuff') setOffer(m); else followRef.current(m) },
       count: () => {},
       lost: () => { if (mine()) { leave(); say('The band ended or the connection dropped.') } },
     }))
   }
+
+  // Followers tell the leader who they are whenever that changes, and every few seconds.
+  useEffect(() => {
+    if (role !== 'follow') return
+    const tell = () => link.current?.send({ t: 'me', name: myName, sound: allowSound, record: allowRecord, fx: data.fx, level: data.monitor })
+    tell()
+    const id = setInterval(tell, 3000)
+    return () => clearInterval(id)
+  }, [role, myName, allowSound, allowRecord, data.fx, data.monitor])
+  // "Keep everyone on my sound"
+  useEffect(() => {
+    if (role === 'lead' && sync) link.current?.send({ t: 'mix', fx: data.fx, level: data.monitor })
+  }, [role, sync, data.fx, data.monitor, count])
 
   // The leader repeats its next beat; followers keep comparing clocks.
   useEffect(() => {
@@ -134,6 +265,15 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
       if (!summary(stuff)) return say('There are no songs, setlists or grooves to send yet.')
       link.current?.send({ t: 'stuff', ...stuff }); say(`Sent ${summary(stuff)}`)
     },
+    allowSound, allowRecord, recording,
+    openMixer: () => setMixer(true),
+    setAllowSound: on => { allow.current.sound = on; setSound(on); if (!on) restore() },
+    setAllowRecord: on => {
+      allow.current.record = on; setRecord(on)
+      if (!on) { void stopMine(wall()); return }
+      // Ask for the microphone now, while the player is looking at the screen.
+      openMic().then(m => m.close(), () => { allow.current.record = false; setRecord(false); say('Allow the microphone first, then switch this on again.') })
+    },
     showSong: s => {
       if (role !== 'lead') return
       song.current = { title: s?.title ?? '', body: s ? transposeSheet(s.body, s.shift) : '' }
@@ -143,6 +283,9 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
 
   const incoming = offer && merge(data, offer)
   const popups = <>
+    {mixer && role === 'lead' && <BandMixer players={players} sync={sync} onSync={setSync} recording={recording} waiting={waiting}
+      onChange={(id, fx, level) => { setSync(false); setPlayers(p => ({ ...p, [id]: { ...p[id], fx, level } })); link.current?.send({ t: 'mix', fx, level }, id) }}
+      onRecord={() => void recordBand()} onSaveNow={saveRound} onClose={() => setMixer(false)} />}
     {sheet && !hidden && <Sheet title={sheet.title} onClose={() => setHidden(true)}><div className="bandsheet"><SheetText text={sheet.body} /></div></Sheet>}
     {incoming && <Sheet title="Add what was sent?" onClose={() => setOffer(null)}>
       {summary(incoming.added)
@@ -158,17 +301,19 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
 export function BandChip({ onOpen }: { onOpen: () => void }) {
   const band = useBand()
   if (!band.role) return null
-  return <button className="stopclick" onClick={onOpen}>{band.role === 'lead' ? `Band ${band.code}` : band.bpm ? `Band ${band.bpm} bpm` : 'In a band'}</button>
+  return <button className="stopclick" onClick={onOpen}>{band.recording ? 'Recording' : band.role === 'lead' ? `Band ${band.code}` : band.bpm ? `Band ${band.bpm} bpm` : 'In a band'}</button>
 }
 
 /** The Settings section. */
 export function PlayTogether() {
   const band = useBand()
   const [typed, setTyped] = useState('')
+  const { data, set } = useStore()
   return (
     <div className="group"><h3>Play together</h3>
+      <label className="field"><span>Your name in the band</span><input value={data.player} maxLength={30} placeholder="Ana" onChange={e => set({ player: e.target.value })} /></label>
       {!band.role ? <>
-        <p>Share your metronome, the song on screen, and your songs with other devices.</p>
+        <p>Share your metronome, the song on screen, your sound and your songs with other devices.</p>
         <button disabled={band.busy} onClick={band.start}>Start a band</button>
         <form className="searchbar" onSubmit={e => { e.preventDefault(); if (typed.length === 6) band.join(typed) }}>
           <input inputMode="numeric" aria-label="6-digit code" placeholder="6-digit code" value={typed} onChange={e => setTyped(e.target.value.replace(/\D/g, '').slice(0, 6))} />
@@ -179,7 +324,14 @@ export function PlayTogether() {
         {band.role === 'lead' ? <>
           <p className="bandcode">{band.code}</p>
           <p>Type this code on the other devices. {band.count === 1 ? '1 device has joined.' : `${band.count} devices have joined.`}</p>
-        </> : <p>Following band {band.code}. The leader controls the click.</p>}
+          <button className="big" onClick={band.openMixer}>Open band mixer</button>
+        </> : <>
+          <p>Following band {band.code}. The leader controls the click.</p>
+          <Toggle label="Let the leader set my sound" on={band.allowSound} onChange={band.setAllowSound} />
+          <Toggle label="Let the leader record me" on={band.allowRecord} onChange={band.setAllowRecord} />
+          {band.allowSound && <p className="hint">To hear your instrument with it, open Effects and EQ and tap the live input button. Use wired headphones.</p>}
+          {band.recording && <p className="error" role="status">Recording your instrument now.</p>}
+        </>}
         <div className="btns"><button disabled={band.role === 'lead' && !band.count} onClick={band.sendStuff}>Send my stuff</button><button className="quiet" onClick={band.leave}>{band.role === 'lead' ? 'End the band' : 'Leave'}</button></div>
       </>}
       {band.error && <p className="error" role="alert">{band.error}</p>}

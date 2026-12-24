@@ -16,7 +16,7 @@ function curve(eq: number[]) {
   return q.slice(1).reduce((d, [x, y], i) => { const [px, py] = q[i], a = q[i - 1] ?? q[i], b = q[i + 2] ?? [x, y]; return `${d} C${px + (x - a[0]) / 6} ${py + (y - a[1]) / 6} ${x - (b[0] - px) / 6} ${y - (b[1] - py) / 6} ${x} ${y}` }, `M${q[0][0]} ${q[0][1]}`)
 }
 
-function Equalizer({ eq, onChange }: { eq: number[]; onChange: (eq: number[]) => void }) {
+export function Equalizer({ eq, onChange }: { eq: number[]; onChange: (eq: number[]) => void }) {
   const box = useRef<SVGSVGElement>(null)
   const [hold, setHold] = useState(-1)
   const put = (i: number, db: number) => onChange(eq.map((v, k) => (k === i ? Math.max(-12, Math.min(12, Math.round(db * 2) / 2)) : v)))
@@ -49,6 +49,8 @@ export function Effects() {
   const [source, setSource] = useState<'' | 'riff' | 'mic'>('')
   const [error, setError] = useState('')
   const stopper = useRef<(() => void) | null>(null)
+  const volume = useRef<GainNode | null>(null)
+  useEffect(() => { volume.current?.gain.setTargetAtTime(1.5 * data.monitor / 100, audio().currentTime, 0.02) }, [data.monitor])
   const bars = useRef<HTMLDivElement>(null)
   const alive = useRef(true)
   useWakeLock(!!source)
@@ -75,7 +77,8 @@ export function Effects() {
     try {
       const mic: Mic = await openMic()
       if (!alive.current) return mic.close()
-      const g = audio().createGain(); g.gain.value = 1.5
+      const g = audio().createGain(); g.gain.value = 1.5 * data.monitor / 100
+      volume.current = g
       mic.gain.connect(g).connect(output())
       stopper.current = () => { g.disconnect(); mic.close() }
       setSource('mic')
