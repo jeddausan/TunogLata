@@ -11,4 +11,6 @@
 7. Home: the filter row fades at the right edge.
 8. Home: pin tools to the top, chosen in a sheet (my call), saved as `pins` through `clean()`.
 
+9. Settings: accent color slider (asked for while the work was running). One hue slider, orange by default, saved as `accent`. Every hue is lightened until text stays readable. The logo and launch animation stay orange.
+
 **Approaches:** pinning by long press was rejected: hard to discover, and it fights scrolling.

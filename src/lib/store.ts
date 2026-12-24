@@ -31,6 +31,8 @@ export interface AppData {
   metro: MetroConfig
   presets: Preset[]
   lefty: boolean
+  /** Hue of the accent color, or null for the app's orange. */
+  accent: number | null
   /** Tools pinned to the top of Home. */
   pins: string[]
   micGain: number
@@ -58,7 +60,7 @@ const KEY = 'tunoglata.v1'
 export const DEFAULTS: AppData = {
   fx: DEFAULT_FX, fxPresets: [], routineDay: { day: '', secs: {} }, tempos: {}, prog: [0, 5, 1, 4],
   routine: [{ id: 'warm', name: 'Finger Warmups', min: 5 }, { id: 'scale', name: 'Scale Drills', min: 10 }, { id: 'improv', name: 'Improvisation', min: 15 }, { id: 'song', name: 'Song Practice', min: 15 }], version: 1, a4: 440, tuningId: 'bass4', customTunings: [], metro: DEFAULT_METRO, presets: [],
-  lefty: false, micGain: 1, pins: [], fret: { root: 4, shape: 'minpent' },
+  lefty: false, micGain: 1, accent: null, pins: [], fret: { root: 4, shape: 'minpent' },
   groove: { bpm: STYLES[2].bpm, root: 4, data: STYLES[2].groove }, grooves: [],
   backing: { text: '| Am | F | C | G |', style: 'pop', bpm: 100, bass: false, drums: true, keys: true }, backings: [],
   songs: [], setlists: [], finds: [], drills: {}, train: { count: 'off', from: 60, step: 5, to: 100 }, goal: 20, log: {}, best: {}, delay: null,
@@ -133,6 +135,7 @@ export function clean(raw: any): AppData {
     metro: cleanMetro(raw.metro),
     presets: list(raw.presets).map((p, i) => ({ id: text(p.id, `preset-${i}`), name: text(p.name, 'Preset'), config: cleanMetro(p.config) })),
     lefty: raw.lefty === true,
+    accent: typeof raw.accent === 'number' && raw.accent >= 0 && raw.accent < 360 ? Math.round(raw.accent) % 360 : null,
     pins: Array.isArray(raw.pins) ? [...new Set<string>(raw.pins.filter((x: unknown) => typeof x === 'string' && /^[a-z/]{1,30}$/.test(x)))].slice(0, 20) : [],
     micGain: typeof raw.micGain === 'number' && raw.micGain >= 0.5 && raw.micGain <= 4 ? raw.micGain : 1,
     fret: { root: num(raw.fret?.root, 0, 11, 4), shape: [...SCALES, ...ARPEGGIOS].find(s => s.id === raw.fret?.shape)?.id ?? 'minpent' },
