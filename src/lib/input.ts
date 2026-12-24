@@ -1,0 +1,19 @@
+/** Which microphone, cable or audio interface the app listens to. */
+let chosen = ''
+export const setInput = (id: string) => { chosen = id }
+
+export async function inputStream(): Promise<MediaStream> {
+  // Voice processing would filter out low bass notes, so ask for the raw signal.
+  const audio: MediaTrackConstraints = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+  if (chosen) {
+    try { return await navigator.mediaDevices.getUserMedia({ audio: { ...audio, deviceId: { exact: chosen } } }) }
+    catch (e) { if (!['OverconstrainedError', 'NotFoundError'].includes((e as DOMException).name)) throw e }
+  }
+  return navigator.mediaDevices.getUserMedia({ audio })
+}
+
+/** Browsers give names only after the microphone has been allowed once. */
+export async function listInputs(): Promise<{ id: string; name: string }[]> {
+  const all = (await navigator.mediaDevices?.enumerateDevices?.()) ?? []
+  return all.filter(d => d.kind === 'audioinput' && d.label && d.deviceId && d.deviceId !== 'default').map(d => ({ id: d.deviceId, name: d.label }))
+}

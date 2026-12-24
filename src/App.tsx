@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { load, save, type AppData } from './lib/store'
 import { applyAccent } from './lib/accent'
+import { setInput } from './lib/input'
 import { release, startMetronome, takeOver, type Metronome as Engine } from './lib/audio'
 import { dayKey } from './lib/practice'
 import { useWakeLock } from './lib/wake'
@@ -69,6 +70,7 @@ export function App() {
 
   useEffect(() => setFx(data.fx, data.metro.bpm), [data.fx, data.metro.bpm])
   useEffect(() => applyAccent(data.accent), [data.accent])
+  useEffect(() => setInput(data.input), [data.input])
 
   // Practice session: real elapsed time, saved to the day it started and to the routine item in progress.
   const begun = useRef(0), item = useRef<string | null>(null)
