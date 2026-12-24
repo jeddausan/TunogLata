@@ -27,8 +27,8 @@ function Equalizer({ eq, onChange }: { eq: number[]; onChange: (eq: number[]) =>
       <svg ref={box} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Graphic EQ"
         onPointerDown={e => { const p = at(e), i = Math.max(0, Math.min(9, Math.round((p.x - 16) / ((W - 32) / 9)))); e.currentTarget.setPointerCapture(e.pointerId); setHold(i); put(i, db(p.y)) }}
         onPointerMove={e => { if (hold >= 0) put(hold, db(at(e).y)) }} onPointerUp={() => setHold(-1)} onPointerCancel={() => setHold(-1)}>
-        <defs><linearGradient id="eqline"><stop offset="0" stopColor="var(--good)" /><stop offset=".5" stopColor="var(--ring)" /><stop offset="1" stopColor="var(--open)" /></linearGradient>
-          <linearGradient id="eqfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--good)" stopOpacity=".3" /><stop offset="1" stopColor="var(--ring)" stopOpacity="0" /></linearGradient></defs>
+        <defs><linearGradient id="eqline"><stop offset="0" stopColor="var(--clap)" /><stop offset=".5" stopColor="var(--ring)" /><stop offset="1" stopColor="var(--clap)" /></linearGradient>
+          <linearGradient id="eqfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--clap)" stopOpacity=".25" /><stop offset="1" stopColor="var(--ring)" stopOpacity="0" /></linearGradient></defs>
         <path className="mid" d={`M8 ${Y(0)}H${W - 8}`} />
         {BANDS.map((_, i) => <g key={i}><path className="rail" d={`M${X(i)} ${TOP}V${H - TOP}`} /><path className="stem" d={`M${X(i)} ${Y(eq[i])}V${H - TOP}`} /></g>)}
         <path fill="url(#eqfill)" d={`${curve(eq)} V${H - TOP} H${X(0)} Z`} /><path className="line" d={curve(eq)} stroke="url(#eqline)" />

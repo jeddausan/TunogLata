@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Mic } from '../lib/audio'
 import { useFrame } from './kit'
 
-/** The sound itself, live: purple while tuning, teal in tune, a quiet line when nothing is playing. */
+/** The sound itself, live: orange while tuning, teal in tune, a quiet line when nothing is playing. */
 export function Wave({ mic, state }: { mic: Mic | null; state: 'idle' | 'on' | 'ok' }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const buf = useRef(new Float32Array(4096))

@@ -83,7 +83,7 @@ export function Fretboard() {
           return s.notes.includes(d) ? { text: label === 'notes' ? spellIn(m, root, s.notes) : DEGREES[d], root: !chord && d === 0, kind: chord ? 'ghost' : undefined, faint: lit !== null && lit !== m } : lit === m ? { text: spellIn(m, root, s.notes) } : null
         }} />
       <Stepper label="Neck position" value={from} min={0} max={15 - ROWS} unit={from ? '' : ''} onChange={setFrom} />
-      {chord && <p className="hint">Circles with numbers are the chord: which finger to use, O for an open string. Purple is the root. Gray notes are the rest of the scale.</p>}
+      {chord && <p className="hint">Circles with numbers are the chord: which finger to use, O for an open string. Orange is the root. Gray notes are the rest of the scale.</p>}
       {chord && <div className="card new"><strong>Chord Voicings</strong><div className="sounds">{VOICINGS.map(v => <button key={v.id} role="radio" aria-checked={voice === v.id} onClick={() => { setVoice(v.id); strum(v.id) }}>{v.name}<Icon d={SPEAKER} /></button>)}</div></div>}
       <div className="card"><div className="between"><strong>Progression Builder</strong><button className="round" aria-label={playing ? 'Stop progression' : 'Play progression'} disabled={!data.prog.length} onClick={jam}><Icon d={playing ? STOP : PLAY} /></button></div>
         <div className="prog">{data.prog.map((c, i) => <button key={i} className={step === i ? 'now' : ''} aria-label={`${text(chords[c])}, tap to remove`} onClick={() => set(d => ({ prog: d.prog.filter((_, k) => k !== i) }))}>{text(chords[c])}</button>)}{data.prog.length < 16 && <button className="add" aria-label="Add a chord" onClick={() => setAdding(true)}>+</button>}</div>
