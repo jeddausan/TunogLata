@@ -39,9 +39,12 @@ addEventListener('click', e => {
   const b = (e.target as Element).closest?.('button, a, label') as HTMLElement | null
   if (!b) return
   // The button may still be pressed in, so work out its full size around the same centre.
-  const r = b.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight
+  const r = b.getBoundingClientRect(), w = b.offsetWidth * zoom(), h = b.offsetHeight * zoom()
   tapped = new DOMRect(r.left + (r.width - w) / 2, r.top + (r.height - h) / 2, w, h)
 }, true)
+
+/** How much larger than normal the page is drawn (see the big screen rules in style.css). */
+const zoom = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1
 
 /** With `menu` the panel sits right next to its button; otherwise it is a sheet that grows out of it. */
 export function Sheet({ title, menu, onClose, children }: { title: string; menu?: boolean; onClose: () => void; children: ReactNode }) {
@@ -50,10 +53,11 @@ export function Sheet({ title, menu, onClose, children }: { title: string; menu?
   const [from] = useState(tapped)
   const place = (): React.CSSProperties => {
     if (!menu || !from) return {}
-    const w = document.documentElement.clientWidth, h = innerHeight, width = Math.min(w - 32, Math.max(from.width, 400))
-    const left = Math.min(w - 16 - width, Math.max(16, from.left + width > w - 16 ? from.right - width : from.left))
-    const below = h - from.bottom - 24, above = from.top - 24
-    return below >= 320 || below >= above ? { left, width, top: from.bottom + 8, maxHeight: below } : { left, width, top: 'auto', bottom: h - from.top + 8, maxHeight: above }
+    const z = zoom(), at = { left: from.left / z, right: from.right / z, top: from.top / z, bottom: from.bottom / z }
+    const w = document.documentElement.clientWidth / z, h = innerHeight / z, width = Math.min(w - 32, Math.max(from.width / z, 400))
+    const left = Math.min(w - 16 - width, Math.max(16, at.left + width > w - 16 ? at.right - width : at.left))
+    const below = h - at.bottom - 24, above = at.top - 24
+    return below >= 320 || below >= above ? { left, width, top: at.bottom + 8, maxHeight: below } : { left, width, top: 'auto', bottom: h - at.top + 8, maxHeight: above }
   }
   const [spot, setSpot] = useState(place)
   useLayoutEffect(() => {
@@ -62,8 +66,8 @@ export function Sheet({ title, menu, onClose, children }: { title: string; menu?
     if (from) {
       // Measured without the opening animation, which starts smaller.
       const box = { left: d.offsetLeft, top: d.offsetTop }
-      d.style.setProperty('--ox', `${from.left + from.width / 2 - box.left}px`)
-      d.style.setProperty('--oy', `${from.top + from.height / 2 - box.top}px`)
+      d.style.setProperty('--ox', `${(from.left + from.width / 2) / zoom() - box.left}px`)
+      d.style.setProperty('--oy', `${(from.top + from.height / 2) / zoom() - box.top}px`)
     }
     // The button may have moved after the phone is turned, so use the full space then.
     const turn = () => menu && setSpot({ left: 16, top: 80, width: document.documentElement.clientWidth - 32, maxHeight: innerHeight - 96 })
