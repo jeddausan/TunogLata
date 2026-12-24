@@ -5,6 +5,9 @@ import { App } from './App'
 
 createRoot(document.getElementById('root')!).render(<App />)
 
+// iPhones show the pressed look of buttons only when the page listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true })
+
 // Splash screen: stay long enough to be seen, and leave at once on a tap.
 const splash = document.getElementById('splash')
 if (splash) {

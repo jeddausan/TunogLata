@@ -5,7 +5,9 @@
   --bg: var(--cream); --deep: #f1e1c3; --panel: #f8ebd2; --raise: #ecd8b3; --line: #cdb68b;
   --ink: var(--navy); --dim: #4a5574; --main: var(--orange); --dark: var(--navy);
   /* Spacing: 8 inside a group, 16 page margin and card padding, 24 between groups. Nothing else. */
-  --in: 8px; --pad: 16px; --out: 24px; --tap: 48px; --nav: 72px; --r: 16px;
+  --in: 8px; --pad: 16px; --out: 24px; --tap: 48px; --nav: 72px;
+  /* Motion: ease-out only, 200 to 300 ms. The spring is for buttons let go. */
+  --out-ease: cubic-bezier(.16, 1, .3, 1); --spring: cubic-bezier(.34, 1.8, .5, 1); --r: 16px;
 }
 /* Navy surfaces: everything inside switches to cream on navy. */
 .readout, .neck, .grid, .found:not(.key), .nowchord, .today, .recbox, .filepick, .stage, nav {
@@ -19,8 +21,8 @@ h1, h2, h3, p { margin: 0; }
 h2 { font-size: 18px; font-weight: 700; margin-top: 0; letter-spacing: -.01em; }
 h3 { font-size: 15px; font-weight: 600; color: var(--dim); }
 button, input, select, textarea, .btn { font: inherit; color: inherit; }
-button, .btn { background: var(--panel); border: 0; border-radius: 16px; min-height: var(--tap); padding: 8px 16px; font-weight: 650; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color .15s, transform .1s; }
-button:active { transform: scale(.97); }
+button, .btn { background: var(--panel); border: 0; border-radius: 16px; min-height: var(--tap); padding: 8px 16px; font-weight: 650; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color .2s var(--out-ease), transform .3s var(--spring); }
+button:active, .btn:active, .filepick:active { transform: scale(.96); transition-duration: .2s, 0s; }
 button:disabled { opacity: .45; cursor: default; }
 button[aria-pressed=true] { background: var(--navy); color: var(--cream); }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -73,8 +75,8 @@ nav [aria-current] { background: var(--main); color: var(--dark); }
 .stepper button { font-size: 22px; padding: 0; border-radius: 50%; background: var(--raise); }
 .stepper output { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; background: transparent; padding: 0; text-align: left; gap: 16px; }
-.toggle i { flex: none; width: 56px; height: 32px; border-radius: 16px; background: var(--raise); position: relative; transition: background-color .15s; }
-.toggle i::after { content: ''; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); transition: transform .15s; }
+.toggle i { flex: none; width: 56px; height: 32px; border-radius: 16px; background: var(--raise); position: relative; transition: background-color .2s var(--out-ease); }
+.toggle i::after { content: ''; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); transition: transform .2s var(--out-ease); }
 .toggle[aria-checked=true] i { background: var(--main); }
 .toggle[aria-checked=true] i::after { transform: translateX(24px); background: var(--dark); }
 .pick, .field, .slide { display: grid; gap: 8px; }
@@ -98,10 +100,28 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .saveas { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 
 dialog { border: 0; padding: 0; width: 100%; max-width: 560px; max-height: 88dvh; margin: auto auto 0; background: var(--bg); color: var(--ink); border-radius: 24px 24px 0 0; }
-dialog[open] { animation: rise .22s ease-out; }
-@keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+/* Panels grow out of the button that opened them; --ox and --oy are that button's place. */
+dialog[open] { animation: grow .25s var(--out-ease) backwards; transform-origin: var(--ox, 50%) var(--oy, 100%); }
+dialog[open]::backdrop { animation: show .2s ease-out backwards; }
+dialog.menu { margin: 0; border-radius: 24px; box-shadow: 0 16px 40px #14213d66; }
+dialog.leaving, dialog.leaving::backdrop { opacity: 0; transition: opacity .2s ease-out, transform .2s ease-out; }
+dialog.leaving { transform: scale(.96); }
+@keyframes grow { from { transform: scale(.8); opacity: 0; } }
+@keyframes show { from { opacity: 0; } }
+@keyframes arrive { from { transform: translateY(16px); opacity: 0; } }
+/* Lists arrive one after another, 25 ms apart. */
+.page > :not(.dock), .sheet > *, .sheet .row { animation: arrive .25s var(--out-ease) backwards; }
+:is(.page, .sheet, .group) > :nth-child(2) { animation-delay: 25ms; }
+:is(.page, .sheet, .group) > :nth-child(3) { animation-delay: 50ms; }
+:is(.page, .sheet, .group) > :nth-child(4) { animation-delay: 75ms; }
+:is(.page, .sheet, .group) > :nth-child(5) { animation-delay: 100ms; }
+:is(.page, .sheet, .group) > :nth-child(6) { animation-delay: 125ms; }
+:is(.page, .sheet, .group) > :nth-child(7) { animation-delay: 150ms; }
+:is(.page, .sheet, .group) > :nth-child(8) { animation-delay: 175ms; }
+:is(.page, .sheet, .group) > :nth-child(n+9) { animation-delay: 200ms; }
+.toast { animation: show .2s ease-out; }
 dialog::backdrop { background: #14213d99; backdrop-filter: blur(4px); }
-@media (min-width: 700px) { dialog { margin: auto; border-radius: 24px; } }
+@media (min-width: 700px) { dialog:not(.menu) { margin: auto; border-radius: 24px; } }
 .sheet { display: grid; gap: 8px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
 .sheet > .group, .sheet > .new { margin-top: 16px; }
 .sheet header { display: flex; justify-content: space-between; align-items: center; }
@@ -120,7 +140,7 @@ dialog::backdrop { background: #14213d99; backdrop-filter: blur(4px); }
 .zone { stroke: var(--ink); }
 .dial line { stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
 .dial .long { stroke: var(--dim); stroke-width: 3; }
-.needle { transition: transform .09s linear; }
+.needle { transition: transform .2s var(--out-ease); }
 .needle circle { fill: var(--main); stroke: var(--ink); stroke-width: 4; }
 .note { position: absolute; inset: auto 0 2%; font-size: clamp(64px, 20vw, 80px); line-height: 1; font-weight: 800; letter-spacing: -.05em; }
 .note sub { font-size: .3em; font-weight: 600; letter-spacing: 0; vertical-align: baseline; margin-left: .1em; color: var(--dim); }
@@ -168,6 +188,8 @@ dialog::backdrop { background: #14213d99; backdrop-filter: blur(4px); }
 .neck { display: grid; width: max-content; background: var(--navy); border-radius: 16px; overflow: hidden; }
 .fret { background: none; border-right: 2px solid var(--line); border-radius: 0; height: 56px; padding: 0; position: relative; display: grid; place-items: center; }
 .fret:active { transform: none; }
+.fret b { transition: transform .3s var(--spring); }
+.fret:active b { transform: scale(.96); transition-duration: 0s; }
 .fret::before { content: ''; position: absolute; left: 0; right: -2px; top: 50%; height: var(--gauge); margin-top: calc(var(--gauge) / -2); background: #aab4ce; }
 .nut { background: var(--deep); border-right: 6px solid var(--ink); }
 .lefty .fret { border-right: 0; border-left: 2px solid var(--line); } .lefty .nut { border-left: 6px solid var(--ink); }
@@ -191,7 +213,7 @@ dialog::backdrop { background: #14213d99; backdrop-filter: blur(4px); }
 .bars div { background: var(--panel); padding: 8px; min-height: 48px; align-items: center; display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px; font-weight: 700; border-radius: 16px; }
 .bars .now { background: var(--main); color: var(--dark); }
 
-.filepick { position: relative; display: grid; gap: 8px; padding: 16px; border-radius: 24px; background: var(--navy); cursor: pointer; }
+.filepick { transition: transform .3s var(--spring); position: relative; display: grid; gap: 8px; padding: 16px; border-radius: 24px; background: var(--navy); cursor: pointer; }
 .filepick strong { font-size: 19px; font-weight: 750; letter-spacing: -.02em; } .filepick span { color: var(--dim); font-size: 15px; }
 .songname { font-size: 23px; font-weight: 800; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .track { position: relative; } .track > div { display: flex; justify-content: space-between; color: var(--dim); font-variant-numeric: tabular-nums; }

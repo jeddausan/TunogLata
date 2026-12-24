@@ -104,7 +104,7 @@ export function Tuner() {
       {mode === 'mic' && <div className="dock"><button className={mic ? 'big live' : 'big'} disabled={opening} onClick={listen}>{mic ? 'Stop listening' : opening ? 'Opening microphone…' : 'Start tuning'}</button></div>}
 
       {choosing && (
-        <Sheet title="Choose a tuning" onClose={() => setChoosing(false)}>
+        <Sheet menu title="Choose a tuning" onClose={() => setChoosing(false)}>
           {[...new Set(all.map(t => t.group))].map(group => (
             <div key={group} className="group"><h3>{group}</h3>
               {all.filter(t => t.group === group).map(t => (

@@ -25,3 +25,17 @@ describe('colors', () => {
     for (const c of ['.readout', '.neck', '.grid', '.nowchord', '.today', '.recbox', '.filepick', '.stage', 'nav']) expect(rule?.[1]).toContain(c)
   })
 })
+
+describe('motion rules', () => {
+  const all = css + readFileSync('index.html', 'utf8')
+  const rules = [...all.matchAll(/(?:transition|animation)(?:-duration)?:\s*([^;}]+)/g)].map(m => m[1])
+  it('never moves at a constant speed', () => {
+    expect(rules.length).toBeGreaterThan(8)
+    expect(rules.filter(r => /\blinear\b/.test(r))).toEqual([])
+    for (const r of rules) if (/\d/.test(r) && !/^[\d.s, ]+$/.test(r)) expect(r).toMatch(/ease-out|--out-ease|--spring|cubic-bezier/)
+  })
+  it('takes 200 to 300 ms', () => {
+    for (const r of rules) for (const t of r.replace(/cubic-bezier\([^)]*\)/g, '').matchAll(/(\d*\.?\d+)s\b/g)) if (Number(t[1])) { expect(Number(t[1]), r).toBeGreaterThanOrEqual(0.2); expect(Number(t[1]), r).toBeLessThanOrEqual(0.3) }
+  })
+  it('presses buttons to 0.96', () => { expect(css).toMatch(/button:active[^{]*\{ transform: scale\(\.96\)/) })
+})

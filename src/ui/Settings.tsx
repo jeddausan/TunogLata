@@ -9,7 +9,7 @@ export function Settings({ onClose, install }: { onClose: () => void; install: (
   const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone
   const ios = /iPhone|iPad/.test(navigator.userAgent)
   return (
-    <Sheet title="Settings" onClose={onClose}>
+    <Sheet menu title="Settings" onClose={onClose}>
       {!standalone && <div className="group"><h3>Install on your phone</h3>{install ? <button className="big" onClick={install}>Install TunogLata</button>
         : ios ? <p>In Safari, tap the Share button, then “Add to Home Screen”.</p> : <p>Android: open the Chrome menu, then “Install app” or “Add to Home screen”. iPhone: in Safari, tap Share, then “Add to Home Screen”.</p>}</div>}
       <div className="group"><h3>Sound and neck</h3>

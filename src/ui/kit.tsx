@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppData } from '../lib/store'
 
 export interface Store { data: AppData; set: (change: Partial<AppData> | ((d: AppData) => Partial<AppData>)) => void; say: (msg: string) => void; go: (page: string) => void }
@@ -33,13 +33,48 @@ export function Pick({ label, value, start, onChange, children }: { label: strin
   return <label className={start ? 'pick new' : 'pick'}><span>{label}</span><select value={value} onChange={e => onChange(e.target.value)}>{children}</select></label>
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** Where the last tapped control was, so panels can open from it. */
+let tapped: DOMRect | null = null
+addEventListener('click', e => {
+  const b = (e.target as Element).closest?.('button, a, label') as HTMLElement | null
+  if (!b) return
+  // The button may still be pressed in, so work out its full size around the same centre.
+  const r = b.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight
+  tapped = new DOMRect(r.left + (r.width - w) / 2, r.top + (r.height - h) / 2, w, h)
+}, true)
+
+/** With `menu` the panel sits right next to its button; otherwise it is a sheet that grows out of it. */
+export function Sheet({ title, menu, onClose, children }: { title: string; menu?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal() }, [])
+  const [leaving, setLeaving] = useState(false)
+  const [from] = useState(tapped)
+  const place = (): React.CSSProperties => {
+    if (!menu || !from) return {}
+    const w = document.documentElement.clientWidth, h = innerHeight, width = Math.min(w - 32, Math.max(from.width, 400))
+    const left = Math.min(w - 16 - width, Math.max(16, from.left + width > w - 16 ? from.right - width : from.left))
+    const below = h - from.bottom - 24, above = from.top - 24
+    return below >= 320 || below >= above ? { left, width, top: from.bottom + 8, maxHeight: below } : { left, width, top: 'auto', bottom: h - from.top + 8, maxHeight: above }
+  }
+  const [spot, setSpot] = useState(place)
+  useLayoutEffect(() => {
+    const d = ref.current!
+    if (!d.open) d.showModal()
+    if (from) {
+      // Measured without the opening animation, which starts smaller.
+      const box = { left: d.offsetLeft, top: d.offsetTop }
+      d.style.setProperty('--ox', `${from.left + from.width / 2 - box.left}px`)
+      d.style.setProperty('--oy', `${from.top + from.height / 2 - box.top}px`)
+    }
+    // The button may have moved after the phone is turned, so use the full space then.
+    const turn = () => menu && setSpot({ left: 16, top: 80, width: document.documentElement.clientWidth - 32, maxHeight: innerHeight - 96 })
+    addEventListener('orientationchange', turn)
+    return () => removeEventListener('orientationchange', turn)
+  }, [from, menu])
+  const close = () => { if (leaving) return; setLeaving(true); setTimeout(onClose, 200) }
   return (
-    <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} onClick={e => { if (e.target === ref.current) onClose() }}>
+    <dialog ref={ref} style={spot} className={(menu ? 'menu' : '') + (leaving ? ' leaving' : '')} aria-label={title} onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === ref.current) close() }}>
       <div className="sheet">
-        <header><h2>{title}</h2><button onClick={onClose}>Close</button></header>
+        <header><h2>{title}</h2><button onClick={close}>Close</button></header>
         {children}
       </div>
     </dialog>
