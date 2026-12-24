@@ -3,6 +3,7 @@ import { DEFAULT_METRO, METERS, SOUNDS, SUBDIVISIONS, clampBpm, type Level, type
 import type { Tuning } from './music'
 import { ROWS, STYLES, type Groove } from './styles'
 import { saveFile } from './files'
+import type { Find } from './search'
 import { BANDS, DEFAULT_FX, NOTE_LENGTHS, type Fx } from './fx'
 
 export interface Preset { id: string; name: string; config: MetroConfig }
@@ -37,6 +38,8 @@ export interface AppData {
   backings: SavedBacking[]
   songs: Song[]
   setlists: Setlist[]
+  /** Songs opened from search, newest first. */
+  finds: Find[]
   goal: number
   log: Record<string, number>
   best: Record<string, number>
@@ -52,7 +55,7 @@ export const DEFAULTS: AppData = {
   lefty: false, micGain: 1, fret: { root: 4, shape: 'minpent' },
   groove: { bpm: STYLES[2].bpm, root: 4, data: STYLES[2].groove }, grooves: [],
   backing: { text: '| Am | F | C | G |', style: 'pop', bpm: 100, bass: false, drums: true, keys: true }, backings: [],
-  songs: [], setlists: [], goal: 20, log: {}, best: {}, delay: null,
+  songs: [], setlists: [], finds: [], goal: 20, log: {}, best: {}, delay: null,
 }
 
 const num = (v: unknown, lo: number, hi: number, d: number) =>
@@ -135,6 +138,10 @@ export function clean(raw: any): AppData {
       body: typeof s.body === 'string' ? s.body.slice(0, 100000) : '', shift: num(s.shift, -11, 11, 0), key: typeof s.key === 'string' ? s.key.slice(0, 20) : '',
     })),
     setlists: list(raw.setlists).map((s, i) => ({ id: text(s.id, `set-${i}`), name: text(s.name, 'Setlist'), songs: Array.isArray(s.songs) ? s.songs.filter((x: unknown) => typeof x === 'string') : [] })),
+    finds: list(raw.finds).filter(f => (f.from === 'youtube' && /^[\w-]{11}$/.test(f.id)) || (f.from === 'audius' && /^\w{1,20}$/.test(f.id))).slice(0, 20).map(f => {
+      const web = (v: unknown) => (typeof v === 'string' && v.startsWith('https://') ? v.slice(0, 500) : '')
+      return { id: f.id, from: f.from, title: text(f.title, 'Song'), artist: text(f.artist, ''), art: web(f.art), secs: num(f.secs, 0, 9000, 0), page: web(f.page) }
+    }),
     fx: raw.fx ? cleanFx(raw.fx) : DEFAULT_FX,
     fxPresets: list(raw.fxPresets).map((x, i) => ({ id: text(x.id, `fx-${i}`), name: text(x.name, 'Preset'), fx: cleanFx(x.fx) })),
     routine: Array.isArray(raw.routine) ? list(raw.routine).map((r, i) => ({ id: text(r.id, `r-${i}`), name: text(r.name, 'Practice'), min: num(r.min, 1, 120, 10) })) : DEFAULTS.routine,

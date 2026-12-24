@@ -7,6 +7,9 @@ import { pitchShift, wav } from '../lib/shift'
 import { tracks, type Track } from '../lib/files'
 import { DEFAULTS, newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
+import { fetchSong, type Find } from '../lib/search'
+import { Search } from './Search'
+import { Video } from './Video'
 import { Delete, Seg, Stepper, Toggle, clock, useFrame, useStore } from './kit'
 import { ScaleNotes } from './Detector'
 
@@ -42,11 +45,15 @@ export function PlayAlong() {
   const el = useRef<HTMLAudioElement>(null)
   const nodes = useRef<{ shelf: BiquadFilterNode; low: BiquadFilterNode; gain: GainNode } | null>(null)
   const job = useRef(0)
+  const [find, setFind] = useState<Find | null>(null)
+  const [getting, setGetting] = useState<number | null>(null)
+  const [lost, setLost] = useState('')
+  const net = useRef<AbortController | null>(null)
   const rowRef = useRef<HTMLButtonElement>(null)
   useWakeLock(playing)
 
   const stop = useRef(() => el.current?.pause()).current
-  useEffect(() => { tracks.all().then(setList).catch(() => {}); return () => { job.current++; stop(); release(stop) } }, [stop])
+  useEffect(() => { tracks.all().then(setList).catch(() => {}); return () => { job.current++; net.current?.abort(); stop(); release(stop) } }, [stop])
   useEffect(() => () => { if (src) URL.revokeObjectURL(src) }, [src])
   useEffect(() => { if (el.current) { el.current.preservesPitch = true; el.current.playbackRate = speed / 100 } }, [speed, src])
   useEffect(() => {
@@ -57,9 +64,22 @@ export function PlayAlong() {
     n.gain.gain.value = eq === 'solo' ? 1.8 : eq === 'boost' ? 0.6 : 1
   }, [eq, playing])
 
-  const load = (t: Track) => {
-    job.current++; setBusy(null); setError(''); setTrack(t); setSrc(URL.createObjectURL(t.blob)); setTime(0); setA(null); setZ(null); setShift(0); setWant(0); setFound(null)
+  const load = (t: Track, from: Find | null = null) => {
+    net.current?.abort(); setGetting(null); setLost(''); setFind(from); job.current++; setBusy(null); setError(''); setTrack(t); setSrc(URL.createObjectURL(t.blob)); setTime(0); setA(null); setZ(null); setShift(0); setWant(0); setFound(null)
   }
+  const keep = (f: Find) => set(d => ({ finds: [f, ...d.finds.filter(x => x.id !== f.id)].slice(0, 20) }))
+  const openFind = async (f: Find) => {
+    net.current?.abort(); el.current?.pause(); job.current++; setBusy(null); setTrack(null); setSrc(''); setFind(f); setLost(''); setGetting(null)
+    if (f.from === 'youtube') return
+    const c = (net.current = new AbortController())
+    setGetting(0)
+    try {
+      const blob = await fetchSong(f, p => { if (net.current === c) setGetting(p) }, c.signal)
+      if (net.current !== c || c.signal.aborted) return
+      keep(f); load({ id: f.id, name: f.title, date: Date.now(), blob }, f)
+    } catch { if (net.current === c && !c.signal.aborted) { setGetting(null); setLost('This song couldn’t be loaded. Check your internet connection, or try another version.') } }
+  }
+  const close = () => { net.current?.abort(); el.current?.pause(); job.current++; setBusy(null); setTrack(null); setSrc(''); setFind(null); setGetting(null); setLost('') }
   const add = async (file: File | undefined) => {
     if (!file) return
     const t: Track = { id: newId(), name: file.name.replace(/\.[^.]+$/, ''), date: Date.now(), blob: file }
@@ -134,11 +154,17 @@ export function PlayAlong() {
 
   return (
     <section className="page">
-      <label className="filepick"><input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" onChange={e => { void add(e.target.files?.[0]); e.target.value = '' }} /><strong>{track ? 'Open another song' : 'Open a song from your device'}</strong><span>MP3, M4A or WAV. It stays on this device.</span></label>
-      {!track && list.length === 0 && <p className="hint">Open a song to slow it down, loop the hard part, change its key, bring out the bass and find its chords.</p>}
+      <Search open={find} onOpen={f => void openFind(f)} />
+      {find?.from === 'youtube' && <Video key={find.id} find={find} onTitle={(title, artist) => { const f = { ...find, title: title.slice(0, 80), artist: artist.slice(0, 80) }; setFind(f); keep(f) }} />}
+      {find && getting !== null && <><h2 className="songname">{find.title}</h2><div className="busy" role="status"><span>Loading the song… {Math.round(getting * 100)}%</span><progress value={getting} /><button className="quiet" onClick={close}>Cancel</button></div></>}
+      {lost && <><p className="error" role="alert">{lost}</p><button onClick={() => void openFind(find!)}>Try again</button></>}
+      {(find || track) && getting === null && <button className="quiet" onClick={close}>Close this song</button>}
+      {!find && <label className="filepick new"><input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" onChange={e => { void add(e.target.files?.[0]); e.target.value = '' }} /><strong>{track ? 'Open another song' : 'Open a song from your device'}</strong><span>MP3, M4A or WAV. It stays on this device.</span></label>}
+      {!track && !find && list.length === 0 && <p className="hint">Search or open a song to slow it down, loop the hard part, change its key, bring out the bass and find its chords.</p>}
       <audio ref={el} src={src || undefined} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} onLoadedMetadata={e => { const p = e.currentTarget; p.preservesPitch = true; p.playbackRate = speed / 100; setLength(Number.isFinite(p.duration) ? p.duration : 0) }} onError={() => src && setError('This file can’t be played here. Try an MP3, M4A or WAV file.')} />
       {track && <>
         <h2 className="songname">{track.name}</h2>
+        {find && <p className="hint">By {find.artist || 'an artist'} on <a href={find.page} target="_blank" rel="noopener">Audius</a>. Needs internet each time you open it.</p>}
         {found && <div className="nowchord"><strong>{seg ? (seg.chord < 0 ? '–' : chordName(moved(seg.chord), key)) : '–'}</strong><span>{seg && seg.chord >= 0 ? `Notes: ${chordNotes(moved(seg.chord)).map(n => spell(n, key)).join(', ')}. ` : ''}{found.segments[idx + 1] && idx >= 0 ? `Next: ${chordName(moved(found.segments[idx + 1].chord), key)}` : ''}</span></div>}
         <div className="track">
           {a !== null && length > 0 && <i style={{ left: `${(a / length) * 100}%`, width: `${(((z ?? length) - a) / length) * 100}%` }} />}

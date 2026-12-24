@@ -35,6 +35,10 @@ npm test
 npm run build
 ```
 
+## Song search
+
+Play along can search [Audius](https://audius.co) without any setup, and plays YouTube videos from a pasted link. To search YouTube inside the app, make a YouTube Data API v3 key in Google Cloud, limit it to the site's address and to that API, and save it in this repository under Settings > Secrets and variables > Actions > Variables as `YOUTUBE_KEY`. The key ends up in the public website, so the limits matter. Google allows about 100 searches a day by default.
+
 ## Developer
 
 Developed by Jed Dausan.

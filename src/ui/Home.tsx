@@ -36,7 +36,7 @@ export function Home({ metro, timer }: { metro: MetroControl; timer: TimerContro
     { to: 'jam/groove', name: 'Beat Sequencer', note: `${data.groove.bpm} bpm, ${n(data.grooves.length, 'saved groove')}`, group: 'Rhythm', words: 'groove drums pattern finger drumming' },
     { to: 'jam/backing', name: 'Backing', note: `${STYLES.find(s => s.id === data.backing.style)!.name}, ${data.backing.bpm} bpm`, group: 'Rhythm', words: 'jam track progression band' },
     { to: 'fx', name: 'Effects and EQ', note: data.fx.on ? 'On' : 'Off', group: 'Harmony', words: 'reverb delay compressor equalizer sound' },
-    { to: 'songs/play', name: 'Play along', note: 'Loop, slow down, change key', group: 'Songs', words: 'audio mp3 speed pitch' },
+    { to: 'songs/play', name: 'Play along', note: 'Search songs, loop, slow down', group: 'Songs', words: 'audio mp3 speed pitch youtube find music' },
     { to: 'songs/book', name: 'Songbook', note: `${n(data.songs.length, 'song')}, ${n(data.setlists.length, 'setlist')}`, group: 'Songs', words: 'lyrics chords stage' },
     { to: 'songs/record', name: 'Multi-track Recorder', note: 'Layer your ideas', group: 'Songs', words: 'record take mic' },
     { to: 'practice/exercises', name: 'Exercises', note: `${EXERCISES.length} exercises with scoring`, group: 'Practice', words: 'score technique' },

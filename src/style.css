@@ -295,6 +295,13 @@ progress::-webkit-progress-bar { background: var(--deep); } progress::-webkit-pr
 .marks em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .found strong small { font-size: .35em; letter-spacing: 0; margin-left: 8px; color: var(--dim); }
 .inset > .found { margin: 8px 0; }
+/* Song search */
+a.btn { text-decoration: none; }
+.searchbar { display: flex; gap: 8px; } .searchbar input { flex: 1; min-width: 0; border-radius: 24px; }
+.songrows { display: grid; gap: 8px; }
+.songrow { flex-wrap: nowrap; justify-content: flex-start; gap: 16px; padding: 8px; } .songrow img, .songrow i { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--line); }
+.songrow > span { display: grid; min-width: 0; opacity: 1; } .songrow strong { font-size: 14px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .songrow small { font-size: 12px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.video { aspect-ratio: 16 / 9; min-height: 200px; border-radius: var(--cr); overflow: hidden; background: #000; } .video iframe { display: block; width: 100%; height: 100%; border: 0; }
 /* Shared AUDIOLAB pieces */
 .about { justify-items: center; text-align: center; gap: 0; } .about strong { font-size: 16px; margin-top: 8px; }
 .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
