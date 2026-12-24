@@ -28,7 +28,7 @@ export function Wave({ mic, state }: { mic: Mic | null; state: 'idle' | 'on' | '
     const loud = Math.min(1, top / 0.02)
     size.current += (loud - size.current) * 0.2
     const amp = (h / 2 - 6) * size.current
-    x.strokeStyle = g; x.lineWidth = 2.5; x.lineJoin = 'round'; x.shadowColor = state === 'ok' ? good : main; x.shadowBlur = 10
+    x.strokeStyle = g; x.lineWidth = 2.5; x.lineJoin = 'round';
     x.beginPath()
     for (let i = 0; i <= w; i += 1.5) {
       const edge = Math.sin((Math.PI * i) / w)
