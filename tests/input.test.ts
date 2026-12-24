@@ -9,7 +9,7 @@ describe('choosing the input', () => {
   it('asks for the chosen input, with voice processing off', async () => {
     const get = vi.fn(async (_: any) => 'stream'); stub({ getUserMedia: get })
     await inputStream()
-    expect(get.mock.calls[0][0].audio).toEqual({ echoCancellation: false, noiseSuppression: false, autoGainControl: false })
+    expect(get.mock.calls[0][0].audio).toMatchObject({ echoCancellation: false, noiseSuppression: false, autoGainControl: false })
     setInput('usb'); await inputStream()
     expect(get.mock.calls[1][0].audio.deviceId).toEqual({ exact: 'usb' })
   })

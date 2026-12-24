@@ -13,7 +13,7 @@ import { canPickOutput, listInputs, listOutputs } from '../lib/input'
 import type { Channel, Device, Devices } from '../lib/band'
 import { LIMIT_SECS, collect, split, takeProject } from '../lib/mixer'
 import { projects } from '../lib/files'
-import { wav } from '../lib/shift'
+import { loud, wav } from '../lib/shift'
 import { measure, total, verdict } from '../lib/echo'
 import { mirror } from '../lib/remote'
 import type { Fx } from '../lib/fx'
@@ -113,7 +113,7 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
       // What was played reached the app a little late, so it is moved back by this device's measured delay.
       const x = cap.read(t0 + delay, Math.max(t0, Math.min(t1, t0 + LIMIT_SECS)) + delay)
       cap.close(); mic.close()
-      return x.length > cap.rate * 0.2 ? new Uint8Array(await wav([x], cap.rate).arrayBuffer()) : null
+      return x.length > cap.rate * 0.2 ? new Uint8Array(await wav([loud(x)], cap.rate, 24).arrayBuffer()) : null
     }
   }
   /** Keeps this device's own track in its Recorder, whether or not the leader gets it. */

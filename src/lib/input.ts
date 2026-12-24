@@ -4,7 +4,8 @@ export const setInput = (id: string) => { chosen = id }
 
 export async function inputStream(): Promise<MediaStream> {
   // Voice processing would filter out low bass notes, so ask for the raw signal.
-  const audio: MediaTrackConstraints = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+  // `ideal` asks for the best the device has without failing when it has less.
+  const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false, sampleRate: { ideal: 48000 }, sampleSize: { ideal: 24 } } as MediaTrackConstraints
   if (chosen) {
     try { return await navigator.mediaDevices.getUserMedia({ audio: { ...audio, deviceId: { exact: chosen } } }) }
     catch (e) { if (!['OverconstrainedError', 'NotFoundError'].includes((e as DOMException).name)) throw e }
