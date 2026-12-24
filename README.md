@@ -34,3 +34,7 @@ npm run dev
 npm test
 npm run build
 ```
+
+## Developer
+
+Developed by Jed Dausan.

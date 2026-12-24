@@ -20,13 +20,14 @@ export function Settings({ onClose, install }: { onClose: () => void; install: (
       <div className="group"><h3>Launch animation</h3>
         {matchMedia('(prefers-reduced-motion: reduce)').matches && <p>Reduce Motion is on in your phone’s Accessibility settings, so the logo stays still.</p>}
         <button onClick={() => { try { sessionStorage.removeItem('quiet') } catch { /* nothing to clear */ } location.reload() }}>Play it now</button>
-        <p className="hint">TunogLata version {__VERSION__}</p></div>
+      </div>
       <div className="group"><h3>Backup</h3>
         <p>Everything is stored only on this device. A backup holds your settings, tunings, grooves, songs, setlists and practice history. It does not hold recordings or audio files.</p>
         <div className="btns"><button onClick={async () => { if (!(await saveBackup(data))) say('The backup was not saved.') }}>Save backup</button>
           <label className="btn">Restore backup<input type="file" accept=".json,application/json" onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { setPending(parseBackup(await f.text())); setError('') } catch { setError('That file is not a TunogLata backup.') } }} /></label></div>
         {pending && <><p>Replace everything here with the backup? It has {pending.songs.length} songs and {pending.grooves.length} grooves.</p><div className="btns"><button className="danger" onClick={() => { set(pending); setPending(null); say('Backup restored') }}>Replace</button><button onClick={() => setPending(null)}>Cancel</button></div></>}
         {error && <p className="error" role="alert">{error}</p>}</div>
+      <div className="group about"><img src="./mark.png" alt="" width={56} /><strong>TunogLata</strong><p>Developed by <b>Jed Dausan</b></p><p className="hint">Version {__VERSION__}</p></div>
     </Sheet>
   )
 }

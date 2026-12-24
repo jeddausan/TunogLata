@@ -24,7 +24,7 @@ if (splash) {
     // The screen behind starts arriving while the logo is on its way.
     splash.style.pointerEvents = 'none'
     root.classList.replace('booting', 'landing')
-    fade(part('.ground'), 300); fade(part('.line'), 200)
+    fade(part('.ground'), 300); fade(part('.line'), 200); fade(part('.by'), 200)
     const end = () => { root.classList.remove('landing'); splash.remove() }
     if (calm || !logo || !title) { fade(splash, 300).finished.then(end, end); return }
     const mark = part('.mark'), word = part('.word')

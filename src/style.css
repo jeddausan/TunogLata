@@ -296,6 +296,7 @@ progress::-webkit-progress-bar { background: var(--deep); } progress::-webkit-pr
 .found strong small { font-size: .35em; letter-spacing: 0; margin-left: 8px; color: var(--dim); }
 .inset > .found { margin: 8px 0; }
 /* Shared AUDIOLAB pieces */
+.about { justify-items: center; text-align: center; gap: 0; } .about strong { font-size: 16px; margin-top: 8px; }
 .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .card { display: grid; gap: 8px; padding: 16px; background: var(--card); border-radius: var(--cr); text-align: left; }
 .card small { color: var(--dim); font-size: 12px; font-weight: 500; line-height: 1.35; }
