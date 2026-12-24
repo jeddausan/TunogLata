@@ -4,6 +4,7 @@ import { projects, takes, tracks } from '../lib/files'
 import { inputStream, listInputs } from '../lib/input'
 import { protect, sizeText, storageInfo, worthKeeping } from '../lib/storage'
 import { parseBackup, saveBackup } from '../lib/store'
+import { PlayTogether } from './Band'
 import { Pick, Sheet, Stepper, Toggle, useStore } from './kit'
 
 declare const __VERSION__: string
@@ -54,6 +55,7 @@ export function Settings({ onClose, install }: { onClose: () => void; install: (
         </Pick> : <button onClick={() => void showInputs()}>Show my inputs</button>}
         {data.input && inputs.length > 0 && !inputs.some(i => i.id === data.input) && <p className="hint">The input you chose isn’t plugged in, so the default is used.</p>}
         {micBlocked && <p className="error" role="alert">The microphone is blocked. Allow it in your browser’s site settings, then try again.</p>}</div>
+      <PlayTogether />
       <div className="group"><h3>Color</h3>
         <label className="slide hue"><span>Accent color</span><input type="range" aria-label="Accent color" min={0} max={359} value={data.accent ?? ORANGE_HUE} onChange={e => set({ accent: Number(e.target.value) })} /></label>
         {data.accent !== null && <button onClick={() => set({ accent: null })}>Back to orange</button>}</div>

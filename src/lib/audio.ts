@@ -1,5 +1,5 @@
 import { inputStream } from './input'
-import { Sequencer, type Click, type MetroConfig, type SoundId } from './rhythm'
+import { Sequencer, barShift, type Click, type MetroConfig, type SoundId } from './rhythm'
 
 let ctx: AudioContext | null = null
 
@@ -190,6 +190,16 @@ export function startMetronome(get: () => MetroConfig, setBpm: (n: number) => vo
       return current
     },
     stop() { stopTicker(); out.disconnect(); queue = [] },
+    /** The next beat not yet scheduled, for devices playing along. */
+    peek: () => (seq ? { next: seq.next, beat: seq.beat, bar: seq.bar, config: get() } : null),
+    /** Lines this click up with a leader whose beat `beat` of bar `bar` falls at `at`. */
+    align(at: number, beat: number, bar: number) {
+      seq ??= new Sequencer(c.currentTime + 0.1, get, setBpm)
+      const { beats, bpm } = get(), len = 60 / bpm
+      seq.next += barShift(seq.next, seq.beat, beats.length, len, at, beat)
+      while (seq.next < c.currentTime + 0.02) { seq.next += len; seq.beat++ }
+      seq.bar = Math.max(0, bar + Math.round((seq.next - at - (seq.beat - beat) * len) / (beats.length * len)))
+    },
   }
 }
 export type Metronome = ReturnType<typeof startMetronome>

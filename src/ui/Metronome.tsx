@@ -3,6 +3,7 @@ import { MAX_BPM, METERS, MIN_BPM, SOUNDS, SUBDIVISIONS, TapTempo, clampBpm, typ
 import { audio, playClick } from '../lib/audio'
 import { mix } from '../lib/synth'
 import { newId } from '../lib/store'
+import { useBand } from './Band'
 import { Delete, Icon, PLAY, Pick, Ring, STOP, SaveAs, Seg, Sheet, Slider, Stepper, Toggle, useFrame, useStore } from './kit'
 
 export interface MetroControl { playing: boolean; toggle: () => void; now: () => Click | null }
@@ -27,6 +28,7 @@ function Notes({ n }: { n: number }) {
 
 export function Metronome({ ctl }: { ctl: MetroControl }) {
   const { data, set, say } = useStore()
+  const band = useBand()
   const m = data.metro
   const change = (c: Partial<MetroConfig>) => set(d => ({ metro: { ...d.metro, ...c } }))
   const [click, setClick] = useState<Click | null>(null)
@@ -49,7 +51,7 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
   const songs = list ? list.songs.map(id => data.songs.find(s => s.id === id)).filter(s => s !== undefined) : []
   const goSong = (id: string, at: number) => {
     const l = data.setlists.find(s => s.id === id)!, song = data.songs.find(s => s.id === l.songs.filter(x => data.songs.some(y => y.id === x))[at])
-    setGig({ id, at }); setChoosing(false)
+    setGig({ id, at }); setChoosing(false); band.showSong(song ?? null)
     if (song?.bpm) change({ bpm: clampBpm(song.bpm) })
   }
 
@@ -57,7 +59,7 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
     <section className="page metro">
       {list && songs.length > 0 && <div className="card gig">
         <div><small>{list.name}, song {gig!.at + 1} of {songs.length}</small><strong>{songs[gig!.at]?.title}</strong><small>{songs[gig!.at]?.bpm ? `${songs[gig!.at].bpm} bpm` : 'No tempo saved for this song'}</small></div>
-        <div className="btns"><button disabled={!gig!.at} onClick={() => goSong(gig!.id, gig!.at - 1)}>Prev</button><button disabled={gig!.at >= songs.length - 1} onClick={() => goSong(gig!.id, gig!.at + 1)}>Next</button><button className="quiet" onClick={() => setGig(null)}>End</button></div>
+        <div className="btns"><button disabled={!gig!.at} onClick={() => goSong(gig!.id, gig!.at - 1)}>Prev</button><button disabled={gig!.at >= songs.length - 1} onClick={() => goSong(gig!.id, gig!.at + 1)}>Next</button><button className="quiet" onClick={() => { setGig(null); band.showSong(null) }}>End</button></div>
       </div>}
       <div className="tempo">
         <button aria-label="Slower" onClick={() => change({ bpm: clampBpm(m.bpm - 1) })}>−</button>
