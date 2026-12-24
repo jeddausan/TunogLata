@@ -296,7 +296,7 @@ progress::-webkit-progress-bar { background: var(--deep); } progress::-webkit-pr
 .found strong small { font-size: .35em; letter-spacing: 0; margin-left: 8px; color: var(--dim); }
 .inset > .found { margin: 8px 0; }
 /* Song search */
-a.btn { text-decoration: none; }
+a.btn { text-decoration: none; } .hint a { color: var(--on-nav); }
 .searchbar { display: flex; gap: 8px; } .searchbar input { flex: 1; min-width: 0; border-radius: 24px; }
 .songrows { display: grid; gap: 8px; }
 .songrow { flex-wrap: nowrap; justify-content: flex-start; gap: 16px; padding: 8px; } .songrow img, .songrow i { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--line); }

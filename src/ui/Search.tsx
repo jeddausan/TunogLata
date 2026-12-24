@@ -5,9 +5,10 @@ import { Delete, clock, useStore } from './kit'
 type Result = Find[] | 'busy' | 'failed'
 
 export function SongRow({ f, on, onOpen }: { f: Find; on: boolean; onOpen: (f: Find) => void }) {
+  const [bad, setBad] = useState(false)
   return (
     <button className="rowmain songrow" aria-pressed={on} onClick={() => onOpen(f)}>
-      {f.art ? <img src={f.art} alt="" width={40} height={40} loading="lazy" /> : <i />}
+      {f.art && !bad ? <img onError={() => setBad(true)} src={f.art} alt="" width={40} height={40} loading="lazy" /> : <i />}
       <span><strong>{f.title}</strong><small>{[f.artist, f.secs ? clock(f.secs) : '', f.from === 'youtube' ? 'YouTube' : 'Audius'].filter(Boolean).join(', ')}</small></span>
     </button>
   )
@@ -23,7 +24,7 @@ export function Search({ open, onOpen }: { open: Find | null; onOpen: (f: Find) 
   const job = useRef<AbortController | null>(null)
   useEffect(() => () => job.current?.abort(), [])
 
-  const link = (id: string) => { setQ(''); setAsked(''); onOpen(data.finds.find(f => f.id === id) ?? { id, from: 'youtube', title: 'YouTube video', artist: '', art: '', secs: 0, page: '' }) }
+  const link = (id: string) => { (document.activeElement as HTMLElement | null)?.blur(); setQ(''); setAsked(''); onOpen(data.finds.find(f => f.id === id) ?? { id, from: 'youtube', title: 'YouTube video', artist: '', art: '', secs: 0, page: '' }) }
   const type = (s: string) => { const id = youtubeId(s); if (id) link(id); else setQ(s) }
   const go = () => {
     const what = q.trim()
