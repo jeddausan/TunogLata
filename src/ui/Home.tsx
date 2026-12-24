@@ -9,7 +9,7 @@ import type { MetroControl } from './Metronome'
 import type { TimerControl } from './Practice'
 import { Icon, PLAY, Ring, Sheet, STOP, Toggle, useStore } from './kit'
 
-const GROUPS = ['All', 'Tune', 'Rhythm', 'Harmony', 'Songs', 'Practice'] as const
+const GROUPS = ['Harmony', 'Rhythm', 'Songs', 'Practice'] as const
 type Group = (typeof GROUPS)[number]
 export const ICONS: Record<string, string> = {
   fx: 'M6 4v6M6 14v6M12 4v2M12 10v10M18 4v9M18 17v3M4 12h4M10 8h4M16 15h4',
@@ -25,7 +25,6 @@ export function Home({ metro, timer }: { metro: MetroControl; timer: TimerContro
   const { data, set, go } = useStore()
   const tuning = useTuning()
   const [q, setQ] = useState('')
-  const [group, setGroup] = useState<Group>('All')
   const [pinning, setPinning] = useState(false)
   const today = (data.log[dayKey()] ?? 0) + timer.secs / 60, days = streak({ ...data.log, ...(today > 0.5 ? { [dayKey()]: today } : {}) })
   const n = (c: number, one: string) => `${c} ${one}${c === 1 ? '' : 's'}`
@@ -43,7 +42,6 @@ export function Home({ metro, timer }: { metro: MetroControl; timer: TimerContro
     { to: 'practice/exercises', name: 'Exercises', note: `${EXERCISES.length} exercises with scoring`, group: 'Practice', words: 'score technique' },
     { to: 'practice/games', name: 'Games', note: 'Fretboard and ear training', group: 'Practice', words: 'interval find note' },
   ]
-  const show = (g: Group) => group === 'All' || group === g
   const hit = (s: string) => q.trim().toLowerCase().split(/\s+/).every(w => s.toLowerCase().includes(w))
   const found: { key: string; name: string; kind: string; open: () => void }[] = q.trim() ? [
     ...[{ to: 'tuner', name: 'Tuner', words: 'tune pitch' }, { to: 'metronome', name: 'Metronome', words: 'click tempo bpm' }, { to: 'practice/today', name: 'Practice tracker', words: 'goal streak timer today' }, ...tools].filter(t => hit(`${t.name} ${t.words ?? ''}`)).map(t => ({ key: t.to, name: t.name, kind: 'Tool', open: () => go(t.to) })),
@@ -55,8 +53,9 @@ export function Home({ metro, timer }: { metro: MetroControl; timer: TimerContro
     ...EXERCISES.filter(e => hit(`${e.name} exercise`)).map(e => ({ key: e.id, name: e.name, kind: 'Exercise', open: () => go('practice/exercises', e.id) })),
   ] : []
 
-  const card = (t: (typeof tools)[number]) => <button key={t.to} className="card" onClick={() => go(t.to)}><Icon d={ICONS[t.to]} /><strong>{t.name}</strong><small>{t.note}</small></button>
-  const pinned = tools.filter(t => data.pins.includes(t.to) && show(t.group)), rest = tools.filter(t => !data.pins.includes(t.to) && show(t.group))
+  // Pinned tools get their own group at the front; every tool is listed once.
+  const lists = [{ name: 'Pinned', items: tools.filter(t => data.pins.includes(t.to)) },
+    ...GROUPS.map(g => ({ name: g as string, items: tools.filter(t => t.group === g && !data.pins.includes(t.to)) }))].filter(l => l.items.length > 0)
 
   return (
     <section className="page home">
@@ -65,13 +64,16 @@ export function Home({ metro, timer }: { metro: MetroControl; timer: TimerContro
         {found.length === 0 && <p className="hint">Nothing found. Try “pentatonic”, “tempo” or a song title.</p>}
         {found.slice(0, 20).map(f => <button key={f.key} className="rowmain" onClick={f.open}><strong>{f.name}</strong><span>{f.kind}</span></button>)}
       </> : <>
-        <div className="filters" role="radiogroup" aria-label="Show">{GROUPS.map(g => <button key={g} role="radio" aria-checked={group === g} onClick={() => setGroup(g)}>{g}</button>)}</div>
-        {pinned.length > 0 && <div className="tools">{pinned.map(card)}</div>}
-        {show('Tune') && <button className="card widget new" onClick={() => go('tuner')}><Icon d={ICONS.tuner} /><div><strong>Tuner</strong><small>{tuning.group}, {tuning.name}</small></div><b>{tuning.notes.map(noteName).join(' ')}</b></button>}
-        {show('Rhythm') && <div className="card widget"><button className="open" onClick={() => go('metronome')}><Icon d={ICONS.metronome} /><div><strong>Metronome</strong><small>{data.metro.meter === 'custom' ? `${data.metro.beats.length} beats` : data.metro.meter}</small></div><b className="big-num">{data.metro.bpm}<small> bpm</small></b></button><button className={metro.playing ? 'play live' : 'play'} aria-label={metro.playing ? 'Stop metronome' : 'Start metronome'} onClick={metro.toggle}><Icon d={metro.playing ? STOP : PLAY} /></button></div>}
-        {show('Practice') && <button className="card widget" onClick={() => go('practice/today')}><Ring size={48} value={today / data.goal}><b>{Math.floor(today)}</b></Ring><div><strong>Practice tracker</strong><small>{Math.floor(today)} of {data.goal} min today</small></div>{days > 0 && <span className="badge">{n(days, 'day')}</span>}</button>}
-        <div className="tools">{rest.map(card)}</div>
-        <button className="quiet" onClick={() => setPinning(true)}>Pin tools to the top</button>
+        <button className="card widget new" onClick={() => go('tuner')}><Icon d={ICONS.tuner} /><div><strong>Tuner</strong><small>{tuning.group}, {tuning.name}</small></div><b>{tuning.notes.map(noteName).join(' ')}</b></button>
+        <div className="card widget"><button className="open" onClick={() => go('metronome')}><Icon d={ICONS.metronome} /><div><strong>Metronome</strong><small>{data.metro.meter === 'custom' ? `${data.metro.beats.length} beats` : data.metro.meter}</small></div><b className="big-num">{data.metro.bpm}<small> bpm</small></b></button><button className={metro.playing ? 'play live' : 'play'} aria-label={metro.playing ? 'Stop metronome' : 'Start metronome'} onClick={metro.toggle}><Icon d={metro.playing ? STOP : PLAY} /></button></div>
+        <button className="card widget" onClick={() => go('practice/today')}><Ring size={48} value={today / data.goal}><b>{Math.floor(today)}</b></Ring><div><strong>Practice tracker</strong><small>{Math.floor(today)} of {data.goal} min today</small></div>{days > 0 && <span className="badge">{n(days, 'day')}</span>}</button>
+        <div className="toollists">
+          {lists.map(l => <div key={l.name} className="toollist">
+            <h2>{l.name}</h2>
+            {l.items.map(t => <button key={t.to} onClick={() => go(t.to)}><Icon d={ICONS[t.to]} /><strong>{t.name}</strong><small>{t.note}</small></button>)}
+          </div>)}
+        </div>
+        <button className="quiet" onClick={() => setPinning(true)}>Choose pinned tools</button>
       </>}
       {pinning && <Sheet menu title="Pin tools" onClose={() => setPinning(false)}>
         {tools.map(t => <Toggle key={t.to} label={t.name} on={data.pins.includes(t.to)} onChange={on => set(d => ({ pins: on ? [...d.pins, t.to] : d.pins.filter(x => x !== t.to) }))} />)}

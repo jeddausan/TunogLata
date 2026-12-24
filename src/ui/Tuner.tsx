@@ -88,7 +88,7 @@ export function Tuner() {
   return (
     <section className="page tuner split">
       <div className="col">
-      <Wave mic={mic} state={reading ? (ok ? 'ok' : 'on') : 'idle'} />
+      {mic && <Wave mic={mic} state={reading ? (ok ? 'ok' : 'on') : 'idle'} />}
       <div className={'readout new' + (ok ? ' ok' : '')} aria-live="off">
         <p className={'status' + (ok ? ' ok' : '')}><strong>{ok ? '0 / IN TUNE' : status}</strong></p>
         <svg className="fan" viewBox="0 0 320 172" role="img" aria-label={reading ? `${cents} cents` : 'No reading'}>
