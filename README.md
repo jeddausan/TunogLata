@@ -17,7 +17,7 @@ A practice toolkit for bass players and other musicians. It runs in the browser,
 
 Settings > Play together connects devices with a 6-digit code. The leader's metronome and open song show on the others, and songs, setlists and grooves can be sent across. [PeerJS](https://peerjs.com)'s free service introduces the devices; no account or database. Pairing needs internet.
 
-The leader also has a band mixer (each player's preset, EQ, compressor, reverb and volume) and can record every player at once; each device records its own instrument and sends it over, and the tracks arrive in Band > Recordings. Players must switch on permission for both.
+The leader also has a band mixer (each player's preset, EQ, compressor, reverb and volume) and can record every player at once; each device records its own instrument and sends it over, and the tracks arrive in Band > Recordings. Recordings there and in Songs > Recorder can be edited: choose a part to keep, silence, fade or make louder, set a track's pan, bass, treble and timing, and undo, plus compressor, reverb, echo, three-band tone, low cut, noise removal and presets. Players must switch on permission to be recorded or have their sound set.
 
 The **Band** tab has a channel strip for each member: input, output, pad, low cut, gain, high, mid, low, reverb, pan, peak light and volume. A strip changes what that member hears on their own device; sound is not sent between devices. Choosing the output works in Chrome and Edge on computers, not on iPhone. **Test delay** in the mixer measures how late a player's sound would reach the leader.
 
