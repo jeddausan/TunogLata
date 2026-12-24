@@ -116,7 +116,7 @@ export function Ring({ value, size, dot, children }: { value: number; size: numb
   const c = size / 2, v = Math.min(1, Math.max(0, value))
   return (
     <div className="ring" style={{ width: size }}>
-      <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true"><defs><linearGradient id={`ring${size}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--ring)" /><stop offset="1" stopColor={dot ? 'var(--ring)' : 'var(--good)'} /></linearGradient></defs><circle cx={c} cy={c} r={c - 6} /><circle className="fill" stroke={`url(#ring${size})`} cx={c} cy={c} r={c - 6} pathLength={100} strokeDasharray="100 200" strokeDashoffset={100 - v * 100} style={v < 0.01 ? { opacity: 0 } : undefined} />{dot && <circle className="tip" cx={c + (c - 6) * Math.cos(v * 2 * Math.PI)} cy={c + (c - 6) * Math.sin(v * 2 * Math.PI)} r="8" />}</svg>
+      <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true"><defs><linearGradient id={`ring${size}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--ring)" /><stop offset="1" stopColor={dot ? 'var(--ring)' : 'var(--good)'} /></linearGradient></defs><circle cx={c} cy={c} r={c - 6} /><circle className="fill"  cx={c} cy={c} r={c - 6} pathLength={100} strokeDasharray="100 200" strokeDashoffset={100 - v * 100} style={{ stroke: `url(#ring${size})`, opacity: v < 0.01 ? 0 : 1 }} />{dot && <circle className="tip" cx={c + (c - 6) * Math.cos(v * 2 * Math.PI)} cy={c + (c - 6) * Math.sin(v * 2 * Math.PI)} r="8" />}</svg>
       <div>{children}</div>
     </div>
   )

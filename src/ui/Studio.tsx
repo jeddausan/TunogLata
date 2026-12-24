@@ -173,14 +173,13 @@ export function Studio() {
         return <div className="track-card new" key={t.id} data-loaded={loaded} style={{ '--c': `var(--${k.color})` } as React.CSSProperties}>
           <div className="trackhead"><Icon d={k.icon} /><input aria-label="Track name" value={t.name} maxLength={40} onChange={e => track(t.id, { name: e.target.value })} /></div>
           <div className="trackbtns"><button aria-pressed={t.mute} onClick={() => track(t.id, { mute: !t.mute })}>Mute</button><button aria-pressed={t.solo} onClick={() => track(t.id, { solo: !t.solo })}>Solo</button>
-            <button className="arm" aria-pressed={arm === t.id} aria-label={`Record on ${t.name}`} disabled={busy} onClick={() => setArm(t.id)}><i /></button>
-            {!busy && <Delete label="✕" what={t.name} onDelete={() => { sound.current.delete(t.id); edit(x => ({ ...x, tracks: x.tracks.filter(y => y.id !== t.id) })) }} />}</div>
+            <button className="arm" aria-pressed={arm === t.id} aria-label={`Record on ${t.name}`} disabled={busy} onClick={() => setArm(t.id)}><i /></button></div>
           <button className="lane" aria-label={`Move to a place in ${t.name}`} disabled={busy} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); seek(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total) }}>
             {b ? picture(b.getChannelData(0), t.start, b.sampleRate, total).map((v, i) => <i key={i} style={{ height: `${Math.max(4, v * 100)}%`, opacity: v ? 1 : 0.35 }} />) : <span>{hot ? '' : arm === t.id ? 'Ready to record here' : 'Empty'}</span>}
             {hot && <em style={{ left: `${(Math.max(0, run.current!.from) / total) * 100}%`, width: `${(Math.max(0, pos - run.current!.from) / total) * 100}%`, opacity: 0.35 + Math.min(0.6, level) }} />}
             <b style={{ left: `${(Math.max(0, pos) / total) * 100}%` }} />
           </button>
-          <input type="range" aria-label={`${t.name} volume`} min={0} max={100} value={Math.round(t.volume * 100)} style={{ '--fill': `${t.volume * 100}%` } as React.CSSProperties} onChange={e => track(t.id, { volume: Number(e.target.value) / 100 })} />
+          <div className="between vol"><input type="range" aria-label={`${t.name} volume`} min={0} max={100} value={Math.round(t.volume * 100)} style={{ '--fill': `${t.volume * 100}%` } as React.CSSProperties} onChange={e => track(t.id, { volume: Number(e.target.value) / 100 })} />{!busy && <Delete label="✕" what={t.name} onDelete={() => { sound.current.delete(t.id); edit(x => ({ ...x, tracks: x.tracks.filter(y => y.id !== t.id) })) }} />}</div>
         </div>
       })}
       <div className="btns new"><button onClick={() => { projects.all().then(setAll).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button><button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button></div>

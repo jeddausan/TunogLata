@@ -29,7 +29,7 @@ export function Today({ timer }: { timer: TimerControl }) {
   const left = data.routine.filter(r => timer.spent(r.id) < r.min * 60)
   return (
     <section className="page">
-      <div className="card"><strong>Daily Goal: {data.goal}m</strong><div className="today"><Ring size={112} value={today / data.goal}>{null}</Ring><div><b className="done">{Math.floor(today)}m</b><small>/ {data.goal}m ({Math.round((today / data.goal) * 100)}%)</small><small>Streak: <em>{n} {n === 1 ? 'Day' : 'Days'}{n > 0 && ' 🔥'}</em></small></div></div></div>
+      <div className="card"><strong>Daily Goal: {data.goal}m</strong><div className="today"><Ring size={96} value={today / data.goal}>{null}</Ring><div><b className="done">{Math.floor(today)}m</b><small>/ {data.goal}m ({Math.round((today / data.goal) * 100)}%)</small><small>Streak: <em>{n} {n === 1 ? 'Day' : 'Days'}{n > 0 && ' 🔥'}</em></small></div></div></div>
       <div className="card"><div className="between"><strong>Today’s Routine</strong><button className="quiet" onClick={() => setEdit(!edit)}>{edit ? 'Done' : 'Edit'}</button></div>
         <ol className="routine">{data.routine.map(r => {
           const secs = timer.spent(r.id), full = secs >= r.min * 60, on = timer.on && timer.item === r.id

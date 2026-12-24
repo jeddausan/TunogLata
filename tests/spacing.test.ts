@@ -13,9 +13,10 @@ describe('spacing rules', () => {
     }
     expect(bad.filter(b => b !== 'padding-right: 40px')).toEqual([]) // room for the select arrow
   })
-  it('keeps buttons at least 48px tall', () => {
-    expect(css).toContain('--tap: 48px')
-    for (const m of css.matchAll(/([^{}]*button[^{}]*)\{[^}]*min-height:\s*(\d+)px/g)) expect(Number(m[2]), m[1]).toBeGreaterThanOrEqual(48)
+  it('gives every button a 48px touch area', () => {
+    // 40px to look at, plus 4px of touch area above and below.
+    expect(css).toContain('--tap: 40px'); expect(css).toContain("button::after { content: ''; position: absolute; inset: -4px; }")
+    for (const m of css.matchAll(/([^{}]*button[^{}]*)\{[^}]*min-height:\s*(\d+)px/g)) expect(Number(m[2]), m[1]).toBeGreaterThanOrEqual(40)
   })
 })
 

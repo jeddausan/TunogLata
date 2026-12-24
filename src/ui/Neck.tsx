@@ -27,7 +27,7 @@ export function Neck({ notes, frets = 15, from = 0, upright, lefty, dot, onTap }
   }
   return (
     <div className="neck-scroll" tabIndex={0} aria-label="Fretboard, scrolls sideways" ref={el => { if (el && lefty && !el.dataset.set) { el.dataset.set = '1'; el.scrollLeft = el.scrollWidth } }}>
-      <div className={'neck' + (lefty ? ' lefty' : '')} style={{ gridTemplateColumns: `56px repeat(${frets}, 56px)` }}>
+      <div className={'neck' + (lefty ? ' lefty' : '')} style={{ gridTemplateColumns: `48px repeat(${frets}, 48px)` }}>
         {[...notes].map((open, s) => ({ open, s })).reverse().map(({ open, s }) => cols.map(f => {
           const midi = open + f, d = dot(midi, s, f)
           return (

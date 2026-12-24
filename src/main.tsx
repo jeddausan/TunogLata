@@ -8,6 +8,9 @@ createRoot(document.getElementById('root')!).render(<App />)
 // iPhones show the pressed look of buttons only when the page listens for touches.
 document.addEventListener('touchstart', () => {}, { passive: true })
 
+// Text fields are smaller than 16px, which makes iPhones zoom in on every tap. Pinch zoom still works there.
+if (/iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) document.querySelector('meta[name=viewport]')!.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1')
+
 // Splash screen: stay long enough to be seen, and leave at once on a tap.
 const splash = document.getElementById('splash')
 if (splash) {

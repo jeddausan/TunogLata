@@ -121,7 +121,7 @@ function songKey(s: Song): string {
 function Stage({ ids, start, set: setName, onClose }: { ids: string[]; start: number; set?: string; onClose: () => void }) {
   const { data, set } = useStore()
   const [at, setAt] = useState(start)
-  const [size, setSize] = useState(22)
+  const [size, setSize] = useState(20)
   const [speed, setSpeed] = useState(1)
   const [roll, setRoll] = useState(false)
   const [tools, setTools] = useState(false)

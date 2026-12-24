@@ -65,7 +65,7 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
         <div className="dialer" role="slider" tabIndex={0} aria-label="Tempo" aria-valuemin={MIN_BPM} aria-valuemax={MAX_BPM} aria-valuenow={m.bpm}
           onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); last.current = angle(e) }} onPointerMove={e => { if (last.current === null) return; const a = angle(e); let d = a - last.current; if (d > 0.5) d -= 1; if (d < -0.5) d += 1; last.current = a; turn.current += d * (MAX_BPM - MIN_BPM); const whole = Math.trunc(turn.current); if (whole) { turn.current -= whole; set(x => ({ metro: { ...x.metro, bpm: clampBpm(x.metro.bpm + whole) } })) } }}
           onPointerUp={() => { last.current = null }} onPointerCancel={() => { last.current = null }} onKeyDown={e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); change({ bpm: clampBpm(m.bpm + d) }) } }}>
-          <Ring dot size={208} value={(m.bpm - MIN_BPM) / (MAX_BPM - MIN_BPM)}><output className="bpm">{m.bpm}</output><span>BPM{eighths && <><br />eighth notes</>}</span></Ring></div>
+          <Ring dot size={168} value={(m.bpm - MIN_BPM) / (MAX_BPM - MIN_BPM)}><output className="bpm">{m.bpm}</output><span>BPM{eighths && <><br />eighth notes</>}</span></Ring></div>
         <button aria-label="Faster" onClick={() => change({ bpm: clampBpm(m.bpm + 1) })}>+</button>
       </div>
       <p className="caption new">Beat counter</p>
