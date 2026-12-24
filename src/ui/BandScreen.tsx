@@ -1,5 +1,5 @@
 /** The Band tool: connecting, recording and a mixer with one channel strip for each member. */
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { FX_PRESETS, meters, type Fx } from '../lib/fx'
 import { micProblem } from '../lib/audio'
 import { isLive, livePeak, onLive, startLive, stopLive } from '../lib/live'
@@ -77,7 +77,7 @@ export function BandScreen() {
         </>}
       </div>
       {band.role && <Connect />}
-      <p className="hint">Each strip changes what that member hears on their own device. Sound isn’t sent between devices, and recordings are saved without these settings.{canPickOutput() ? '' : ' This browser picks the output in the device’s own settings.'}</p>
+      <p className="hint">Peak meters move while a member has “Hear my instrument” on, or is being recorded. Each strip changes what that member hears on their own device. Sound isn’t sent between devices, and recordings are saved without these settings.{canPickOutput() ? '' : ' This browser picks the output in the device’s own settings.'}</p>
       </div>
     </section>
   )
@@ -85,11 +85,6 @@ export function BandScreen() {
 
 function Channel({ m, picked, onPick, change, sound }: { m: Member; picked: boolean; onPick: () => void; change: (c: Change) => void; sound: (c: Partial<Fx>) => void }) {
   const band = useBand()
-  const led = useRef<HTMLElement>(null)
-  const show = (db: number) => { led.current?.style.setProperty('--level', String(Math.max(0, Math.min(1, (db + 48) / 48)))); led.current?.classList.toggle('hot', db > -3) }
-  useFrame(m.you, () => show(livePeak()))
-  const theirs = band.peaks[m.id] ?? -100
-  useEffect(() => { if (!m.you) show(theirs) }, [m.you, theirs])
   const strip = (c: Partial<StripSettings>) => change({ strip: { ...m.strip, ...c } })
   const dial = (tone: string, label: string, value: number, min: number, max: number, step: number, text: string, to: (v: number) => void) =>
     <div className={`dial ${tone}`}><small>{label} <b>{text}</b></small><Knob label={`${m.name}, ${label}`} min={min} max={max} step={step} value={value} show={text} onChange={to} /></div>
@@ -111,10 +106,36 @@ function Channel({ m, picked, onPick, change, sound }: { m: Member; picked: bool
         {dial('green', 'Low', m.strip.low, -15, 15, 1, signed(m.strip.low), low => strip({ low }))}
         {dial('yellow', 'FX', m.fx.reverb.on ? m.fx.reverb.mix : 0, 0, 100, 2, `${m.fx.reverb.on ? m.fx.reverb.mix : 0}%`, mix => sound({ reverb: { ...m.fx.reverb, on: mix > 0, mix } }))}
         {dial('blue', 'Pan', m.strip.pan, -100, 100, 10, side(m.strip.pan), pan => strip({ pan }))}
-        <span className="peak" ref={led} role="img" aria-label={`${m.name}, input level`}><i /></span>
+        <div className="chfader">
+        <Meter name={m.name} read={() => (m.you ? livePeak() : band.peaks[m.id] ?? -100)} />
         <input type="range" className="fader" aria-label={`${m.name}, volume`} min={0} max={200} step={5} value={m.level} onChange={e => change({ level: Number(e.target.value) })} />
+        </div>
         <small><b>{m.level}%</b></small>
       </fieldset>
+    </div>
+  )
+}
+
+/** A member's input level: lights from -48 dB up, a line that holds the highest point, and a clip warning. */
+function Meter({ name, read }: { name: string; read: () => number }) {
+  const box = useRef<HTMLDivElement>(null), label = useRef<HTMLElement>(null)
+  const state = useRef({ level: -100, hold: -100, held: 0, clipped: 0, text: '' })
+  useFrame(true, () => {
+    const s = state.current, now = performance.now(), db = read()
+    s.level = Math.max(db, s.level - 1.5) // falls slowly enough to see
+    if (db >= s.hold || now - s.held > 1500) { s.hold = db; s.held = now }
+    if (db > -0.5) s.clipped = now
+    const at = (v: number) => String(Math.max(0, Math.min(1, (v + 48) / 48)))
+    box.current?.style.setProperty('--level', at(s.level))
+    box.current?.style.setProperty('--hold', at(s.hold))
+    box.current?.classList.toggle('clip', !!s.clipped && now - s.clipped < 2000)
+    const text = s.hold <= -60 ? '– dB' : s.clipped && now - s.clipped < 2000 ? 'CLIP' : `${Math.round(s.hold)} dB`
+    if (text !== s.text && label.current) label.current.textContent = s.text = text
+  })
+  return (
+    <div className="meter" ref={box} role="img" aria-label={`${name}, peak meter`}>
+      <span><i /><b /></span>
+      <small ref={label} />
     </div>
   )
 }

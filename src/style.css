@@ -407,17 +407,26 @@ a.btn { text-decoration: none; } .hint a { color: var(--on-nav); }
 .strip .mini { display: grid; gap: 8px; font-size: 12px; color: var(--dim); }
 .strip select { width: 100%; }
 .strip fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; justify-items: center; border: 0; padding: 0; margin: 0; min-width: 0; }
-.strip fieldset > :is(.peak, .fader, small) { grid-column: 1 / -1; }
+.strip fieldset > :is(.chfader, small) { grid-column: 1 / -1; }
 .strip fieldset button { width: 100%; padding: 8px; font-size: 12px; }
-.strip.locked fieldset { opacity: .45; pointer-events: none; }
+/* Controls the leader may not touch are faded; the meter stays bright. */
+.strip.locked fieldset { pointer-events: none; }
+.strip.locked fieldset > :not(.chfader), .strip.locked .fader { opacity: .45; }
 .dial { display: grid; justify-items: center; }
 .dial small b, .strip small b { font-variant-numeric: tabular-nums; }
 .dial.red { --dial: #f87171; } .dial.green { --dial: #34d399; } .dial.yellow { --dial: #fbbf24; } .dial.blue { --dial: #60a5fa; }
 .dial .knob .fill, .dial .knob .hand { stroke: var(--dial); }
-.peak { width: 100%; height: 8px; border-radius: 8px; background: var(--deep); overflow: hidden; }
-.peak i { display: block; height: 100%; background: var(--good); transform: scaleX(var(--level, 0)); transform-origin: left; }
-.peak.hot i { background: var(--rec); }
-input[type=range].fader { writing-mode: vertical-lr; direction: rtl; width: 40px; height: 160px; flex: none; margin: 0 auto; touch-action: none; }
+.chfader { display: flex; justify-content: center; align-items: stretch; gap: 16px; }
+.meter { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 40px; }
+.meter span { position: relative; width: 16px; height: 160px; border-radius: 8px; background: var(--deep); overflow: hidden; }
+/* Green up to -12 dB, yellow to -3, red above, cut into lamps. */
+.meter i { position: absolute; inset: 0; background: linear-gradient(0deg, var(--good) 75%, var(--warn) 75% 94%, var(--rec) 94%); clip-path: inset(calc((1 - var(--level, 0)) * 100%) 0 0); }
+.meter span::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent 0 6px, var(--card) 6px 8px); }
+.meter b { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(var(--hold, 0) * 100% - 2px); height: 2px; background: var(--ink); }
+.meter small { font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--dim); }
+.meter.clip span { box-shadow: 0 0 0 2px var(--rec); }
+.meter.clip small { color: var(--rec); font-weight: 800; }
+input[type=range].fader { writing-mode: vertical-lr; direction: rtl; width: 40px; height: 160px; flex: none; margin: 0; touch-action: none; }
 input[type=range].fader::-webkit-slider-runnable-track { width: 8px; height: 100%; border-radius: 8px; background: var(--line); }
 input[type=range].fader::-moz-range-track { width: 8px; border-radius: 8px; background: var(--line); }
 input[type=range].fader::-webkit-slider-thumb { width: 32px; height: 16px; margin: 0; transform: translateX(-12px); border-radius: 8px; border: 0; background: var(--ink); }
@@ -451,7 +460,7 @@ input[type=range].fader::-moz-range-thumb { width: 32px; height: 16px; border-ra
   /* The mixer takes the width its strips need, and the selected member's sound gets the rest. */
   .page.split.band { grid-template-columns: fit-content(60%) minmax(0, 1fr); }
   .band > .col:first-child { min-width: 344px; }
-  .band input[type=range].fader { height: 120px; }
+  .band input[type=range].fader, .band .meter span { height: 120px; }
   .page.home { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .page.home > * { grid-column: 1 / -1; }
   .page.home > .widget { grid-column: span 1; }
