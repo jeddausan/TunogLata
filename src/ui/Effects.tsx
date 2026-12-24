@@ -6,7 +6,7 @@ import { bass, channel, drum, keys } from '../lib/synth'
 import { STYLES } from '../lib/styles'
 import { newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
-import { Delete, Icon, Knob, PLAY, STOP, SaveAs, Sheet, Slider, Toggle, useFrame, useStore } from './kit'
+import { Delete, Icon, Knob, PLAY, STOP, SaveAs, Sheet, Slider, Toggle, useFrame, useHeadphones, useStore } from './kit'
 
 const hz = (f: number) => (f >= 1000 ? `${f / 1000}k` : `${f}`)
 const W = 320, H = 150, TOP = 8, X = (i: number) => 16 + (i * (W - 32)) / 9, Y = (db: number) => TOP + ((12 - db) / 24) * (H - TOP * 2)
@@ -72,6 +72,7 @@ export function Effects() {
     stopper.current = () => { r.stop(); out.gain.setTargetAtTime(0, audio().currentTime, 0.02); setTimeout(() => out.disconnect(), 200) }
     setSource('riff')
   }
+  const phones = useHeadphones()
   const live = async () => {
     if (hearing) { stopLive(); return stop() }
     takeOver(stop); stop(); setError('')
@@ -126,7 +127,8 @@ export function Effects() {
       {error && <p className="error" role="alert">{error}</p>}
       <p className="hint">Effects shape everything the app plays: songs, recordings, grooves and backing tracks. Live input adds a short delay on phones. Use headphones with it, or it will squeal.</p>
       </div>
-      <div className="dock"><button className={source === 'riff' ? 'big live' : 'big'} onClick={riff}><Icon d={source === 'riff' ? STOP : PLAY} />{source === 'riff' ? 'Stop riff' : 'Test riff'}</button><button className={hearing ? 'big live' : 'big alt'} onClick={() => void live()}>{hearing ? 'Stop input' : 'Live input'}</button></div>
+      <div className="dock"><button className={source === 'riff' ? 'big live' : 'big'} onClick={riff}><Icon d={source === 'riff' ? STOP : PLAY} />{source === 'riff' ? 'Stop riff' : 'Test riff'}</button><button className={hearing ? 'big live' : 'big alt'} onClick={() => { if (hearing) void live(); else phones.ask(() => void live()) }}>{hearing ? 'Stop input' : 'Live input'}</button></div>
+      {phones.sheet}
       {menu && <Sheet menu title="My presets" onClose={() => setMenu(false)}>
         <SaveAs label="Name this sound" onSave={name => { const id = newId(); set(d => ({ fxPresets: [...d.fxPresets, { id, name, fx: d.fx }], fx: { ...d.fx, preset: `mine:${id}` } })); say(`Saved ${name}`); setMenu(false) }} />
         {data.fxPresets.map(x => <div className="row" key={x.id}><button className="rowmain" onClick={() => { set({ fx: { ...x.fx, on: true, preset: `mine:${x.id}` } }); setMenu(false) }}><strong>{x.name}</strong></button><Delete what={x.name} onDelete={() => set(d => ({ fxPresets: d.fxPresets.filter(y => y.id !== x.id) }))} /></div>)}

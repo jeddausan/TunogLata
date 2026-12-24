@@ -9,7 +9,7 @@ import type { Strip as StripSettings } from '../lib/strip'
 import { useWakeLock } from '../lib/wake'
 import { useBand, type Change } from './Band'
 import { Equalizer } from './Effects'
-import { Knob, Pick, Slider, Toggle, useFrame, useStore } from './kit'
+import { Knob, Pick, Slider, Toggle, useFrame, useHeadphones, useStore } from './kit'
 
 interface Member extends Channel, Devices { id: string; name: string; fx: Fx; level: number; locked: string; you: boolean }
 
@@ -37,18 +37,18 @@ export function BandScreen() {
     set({ ...rest, ...(level === undefined ? {} : { monitor: level }) })
   }
   const sound = (m: Member, c: Partial<Fx>) => change(m, { fx: { ...m.fx, on: true, preset: 'Custom', ...c } })
-  const hear = async () => {
-    if (hearing) return stopLive()
-    try { await startLive(data.strip, data.monitor) } catch (e) { say(micProblem(e)) }
-  }
+  const phones = useHeadphones()
+  const start = async () => { try { await startLive(data.strip, data.monitor) } catch (e) { say(micProblem(e)) } }
+  const hear = () => { if (hearing) stopLive(); else phones.ask(() => void start()) }
 
   return (
     <section className="page split band">
       <div className="col">
       <div className="btns">
-        <button className={hearing ? 'live' : 'alt'} onClick={() => void hear()}>{hearing ? 'Stop my instrument' : 'Hear my instrument'}</button>
+        <button className={hearing ? 'live' : 'alt'} onClick={hear}>{hearing ? 'Stop my instrument' : 'Hear my instrument'}</button>
         <button onClick={() => void band.findDevices()}>Find inputs</button>
       </div>
+      {phones.sheet}
       {hearing && <p className="hint">Use wired headphones, or it will squeal.</p>}
       <div className="mixer" role="group" aria-label="Mixer">
         {all.map(m => <Channel key={m.id} m={m} picked={one.id === m.id} onPick={() => setPicked(m.id)} change={c => change(m, c)} sound={c => sound(m, c)} />)}

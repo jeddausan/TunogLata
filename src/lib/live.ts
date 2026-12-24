@@ -2,6 +2,7 @@
 import { audio, openMic } from './audio'
 import { output } from './fx'
 import type { Strip } from './strip'
+import { feedbackGuard } from './feedback'
 
 interface Live { set: (s: Strip, level: number) => void; peak: () => number; close: () => void }
 let live: Live | null = null, turn = 0
@@ -10,6 +11,9 @@ const watchers = new Set<() => void>()
 const tell = () => watchers.forEach(f => f())
 export const onLive = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f) } }
 export const isLive = () => !!live
+const howls = new Set<() => void>()
+/** Told when the sound was cut because it was feeding back. */
+export const onFeedback = (f: () => void) => { howls.add(f); return () => { howls.delete(f) } }
 /** A take in progress is metered too, even when the player isn't listening to themselves. */
 let tape: AnalyserNode | null = null
 export const meterTake = (a: AnalyserNode | null) => { tape = a }
@@ -47,9 +51,11 @@ async function open(strip: Strip, level: number): Promise<void> {
       to(low.gain, s.low); to(mid.gain, s.mid); to(high.gain, s.high); to(pan.pan, s.pan / 100); to(vol.gain, 1.5 * l / 100)
     },
     peak: () => loudest(meter, buf),
-    close: () => { vol.disconnect(); mic.close() },
+    close: () => { clearInterval(watch); vol.disconnect(); mic.close() },
   }
   live.set(now?.strip ?? strip, now?.level ?? level)
+  const howling = feedbackGuard()
+  const watch = setInterval(() => { if (live && howling(live.peak())) { stopLive(); howls.forEach(f => f()) } }, 100)
   tell()
 }
 
