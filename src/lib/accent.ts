@@ -11,7 +11,7 @@ export const contrast = (x: string, y: string) => { const [a, b] = [light(x), li
 
 export function accent(hue: number) {
   let l = 0.57
-  while (contrast(hex(hue, l), '#0f1115') < 4.5) l += 0.01
+  while (contrast(hex(hue, l), '#090e1f') < 4.5) l += 0.01
   return { main: hex(hue, l), soft: hex(hue, Math.max(0.75, l + 0.08)) }
 }
 
