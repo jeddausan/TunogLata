@@ -75,7 +75,7 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
       <div className={'beats' + (live?.silent ? ' hush' : '')} style={{ gridTemplateColumns: `repeat(${m.beats.length > 6 ? Math.ceil(m.beats.length / 2) : m.beats.length}, 1fr)` }}>
         {m.beats.map((b, i) => (
           <button key={i} className={`lv${b}` + (live?.beat === i ? ' hit' : '')} aria-label={`Beat ${i + 1}: ${['off', 'normal', 'accent'][b]}`}
-            onClick={() => setBeats(m.beats.map((x, k) => (k === i ? (((x + 2) % 3) as Level) : x)))}><i /><span>{i + 1}</span></button>
+            onClick={() => setBeats(m.beats.map((x, k) => (k === i ? (((x + 2) % 3) as Level) : x)))}><i key={live?.beat === i ? `${live.bar}` : ''} /><span>{i + 1}</span></button>
         ))}
       </div>
       <p className="hint">{live?.silent ? 'Silent bar: keep counting' : 'Turn the ring to set the tempo. Tap a beat for accent, normal or off.'}</p>

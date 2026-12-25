@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { audio, release, startSteps, takeOver } from '../lib/audio'
 import { bass, channel, drum, keys } from '../lib/synth'
 import { ROWS, STYLES, bassRoot, fitToChord, stepTime } from '../lib/styles'
-import { parseProgression, transposeSheet, DEGREES, type Chord } from '../lib/theory'
+import { chordAt, coming, parseProgression, transposeSheet, DEGREES, type Chord } from '../lib/theory'
 import { NOTE_NAMES } from '../lib/music'
 import { newId, type BackingSetup } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
-import { Delete, Pick, SaveAs, Stepper, Toggle, useFrame, useStore } from './kit'
+import { Delete, NowChord, Pick, SaveAs, Stepper, Toggle, useFrame, useStore } from './kit'
 import { Neck } from './Neck'
 import { useTuning } from './Fretboard'
 
@@ -16,7 +16,6 @@ const IDEAS = [
 ] as const
 
 /** The chord sounding at a step, when a bar holds 1, 2 or 4 chords. */
-const chordAt = (bar: Chord[], step: number) => bar[Math.floor((step * bar.length) / 16)]
 const voicing = (c: Chord) => c.notes.slice(0, 4).map(n => 53 + ((n - 5 + 12) % 12))
 
 export function Backing() {
@@ -74,7 +73,7 @@ export function Backing() {
 
   const at = pos && pos.bar > 0 && bars.length ? (pos.bar - 1) % bars.length : -1
   const now = at >= 0 ? chordAt(bars[at], pos!.step) : bars[0]?.[0]
-  const next = at >= 0 ? (() => { for (let s = pos!.step; s < 16; s++) if (chordAt(bars[at], s) !== now) return chordAt(bars[at], s); return bars[(at + 1) % bars.length][0] })() : null
+  const next = at >= 0 ? coming(bars, at, pos!.step) : null, counting = playing && pos?.bar === 0
   let nth = 0
   // Long songs scroll inside their own box and follow the music.
   const list = useRef<HTMLDivElement>(null)
@@ -83,7 +82,7 @@ export function Backing() {
   return (
     <section className="page split">
       <div className="col">
-      <div className="nowchord"><strong>{playing && pos?.bar === 0 ? Math.floor(pos.step / 4) + 1 : now?.name ?? '–'}</strong><span>{playing && pos?.bar === 0 ? 'Count-in' : next ? `Next: ${next.name}` : 'Press play and jam along'}</span></div>
+      <NowChord name={counting ? String(Math.floor(pos.step / 4) + 1) : now?.name ?? '–'} moving={at >= 0} note={counting ? 'Count-in' : next ? undefined : 'Press play and jam along'} next={next?.chord.name} soon={!!next && next.steps <= 4 && next.chord.name !== now?.name} />
       <div className="bars" ref={list}>{bars.map((bar, i) => <div key={i} className={at === i ? 'now' : ''}>{bar.map((c, k) => <span key={k + '-' + nth++}>{c.name}</span>)}</div>)}</div>
       <div className="dock"><button className={playing ? 'big live' : 'big'} disabled={!bars.length} onClick={toggle}>{playing ? 'Stop' : 'Play backing track'}</button></div>
       <label className="field new"><span>Chords, with a | between bars</span><textarea rows={3} spellCheck={false} autoCapitalize="off" value={b.text} onChange={e => change({ text: e.target.value })} /></label>

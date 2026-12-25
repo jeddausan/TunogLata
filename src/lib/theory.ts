@@ -113,3 +113,12 @@ export function tab(notes: TabNote[], perBar = 8, names = ['E', 'A', 'D', 'G']):
     return cell + ((i + 1) % perBar === 0 ? '|' : '')
   }).join('')).join('\n')
 }
+
+/** The chord at a step of a bar with 16 steps. */
+export const chordAt = (bar: Chord[], step: number) => bar[Math.floor((step * bar.length) / 16)]
+/** The chord after the one playing now, and how many steps away it is. */
+export function coming(bars: Chord[][], at: number, step: number) {
+  const now = chordAt(bars[at], step)
+  for (let s = step; s < 16; s++) if (chordAt(bars[at], s) !== now) return { chord: chordAt(bars[at], s), steps: s - step }
+  return { chord: bars[(at + 1) % bars.length][0], steps: 16 - step }
+}

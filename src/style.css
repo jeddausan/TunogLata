@@ -138,16 +138,21 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 
 dialog { border: 0; padding: 0; width: 100%; max-width: 560px; max-height: calc(88dvh / var(--zoom)); margin: auto auto 0; background: var(--bg); color: var(--ink); border-radius: var(--r) var(--r) 0 0; }
 /* Panels grow out of the button that opened them; --ox and --oy are that button's place. */
-dialog[open] { animation: grow .25s var(--out-ease) backwards; transform-origin: var(--ox, 50%) var(--oy, 100%); }
+:root dialog[open] { animation: grow .25s var(--out-ease) backwards; transform-origin: var(--ox, 50%) var(--oy, 100%); }
 dialog[open]::backdrop { animation: show .2s ease-out backwards; }
 dialog.menu { margin: 0; border-radius: var(--r); box-shadow: var(--lift), inset 0 0 0 1px var(--edge); }
 dialog.leaving, dialog.leaving::backdrop { opacity: 0; transition: opacity .2s ease-out, transform .2s ease-out; }
 dialog.leaving { transform: scale(.96); }
 @keyframes grow { from { transform: scale(.8); opacity: 0; } }
 @keyframes show { from { opacity: 0; } }
+@keyframes up { from { transform: translateY(100%); } }
+@keyframes hit { from { transform: scale(var(--hit, 1)); } to { transform: none; opacity: 0; } }
+@keyframes blink { to { opacity: .25; } }
+@keyframes landed { 40% { transform: scale(1.06); } }
+@keyframes next { from { transform: translateY(24px) scale(.6); opacity: .4; } }
 @keyframes arrive { from { transform: translateY(16px); opacity: 0; } }
 /* Lists arrive one after another, 25 ms apart. */
-.page > :not(.dock):not(.col), .col > *, .sheet > *, .sheet .row { animation: arrive .25s var(--out-ease) backwards; }
+.page > :not(.dock):not(.col):not(dialog), .col > :not(dialog), .sheet > *, .sheet .row { animation: arrive .25s var(--out-ease) backwards; }
 :is(.page, .col, .sheet, .group) > :nth-child(2) { animation-delay: 25ms; }
 :is(.page, .col, .sheet, .group) > :nth-child(3) { animation-delay: 50ms; }
 :is(.page, .col, .sheet, .group) > :nth-child(4) { animation-delay: 75ms; }
@@ -166,6 +171,11 @@ dialog.leaving { transform: scale(.96); }
 :is(.booting, .landing) :is(.top .logo, .top h1) { opacity: 0; }
 dialog::backdrop { background: var(--veil); backdrop-filter: blur(4px); opacity: var(--shown, 1); }
 dialog { overscroll-behavior: contain; }
+/* A full-width pop-up comes up from the bottom edge and goes back there, the way it is dragged. */
+@media (max-width: 699px) {
+  dialog[open]:not(.menu, .stage) { animation: up .3s var(--out-ease) backwards; }
+  dialog.leaving:not(.menu, .stage) { transform: translateY(100%); opacity: 1; }
+}
 @media (min-width: 700px) { dialog:not(.menu) { margin: auto; border-radius: var(--r); } }
 .sheet { display: grid; gap: 8px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
 .sheet > .group, .sheet > .new { margin-top: 16px; }
@@ -194,6 +204,7 @@ dialog { overscroll-behavior: contain; }
 .strings span { display: flex; justify-content: center; align-items: baseline; font-size: var(--f4); letter-spacing: var(--s4); font-weight: 700; }
 .strings sub { font-size: var(--f1); letter-spacing: var(--s1); font-weight: 600; line-height: 1; margin-left: .15em; opacity: .85; }
 .strings button[aria-pressed=true] { background: var(--chosen); color: var(--ink); box-shadow: inset 0 0 0 1px var(--chosen-line); }
+.strings .landed { animation: landed .3s ease-out; }
 .strings button.ok[aria-pressed=true] { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); box-shadow: inset 0 0 0 1px var(--good); }
 
 
@@ -216,7 +227,13 @@ dialog { overscroll-behavior: contain; }
 .beats .lv2 i { background: var(--main); box-shadow: 0 0 0 2px var(--main); }
 .beats .lv0 i { background: var(--raise); }
 .beats span { font-size: var(--f1); letter-spacing: var(--s1); font-weight: 600; color: var(--dim); font-variant-numeric: tabular-nums; }
-.beats .hit i { background: var(--ink); box-shadow: 0 0 0 2px var(--ink); } .beats .hit span { color: var(--ink); }
+.beats .hit i, .strip-beats .hit { position: relative; box-shadow: 0 0 0 2px var(--ink); } .beats .hit span { color: var(--ink); }
+/* A beat lights up on the click, larger on an accent, and fades; the ring stays where you are. */
+:is(.beats .hit i, .strip-beats .hit)::after { content: ''; position: absolute; inset: 0; border-radius: var(--r-full); background: var(--ink); animation: hit .3s ease-out forwards; }
+/* Over the dot's dark edge as well. */
+.beats .hit i::after { inset: -5px; }
+.beats .lv1.hit i, .strip-beats .lv1.hit { --hit: 1.25; } .beats .lv2.hit i, .strip-beats .lv2.hit { --hit: 1.75; }
+.beats .lv0.hit i::after, .strip-beats .lv0.hit::after { content: none; }
 .beats.hush { opacity: .5; }
 .seg svg { display: block; height: 24px; margin: 0 auto; fill: currentColor; stroke: currentColor; }
 
@@ -265,6 +282,7 @@ dialog { overscroll-behavior: contain; }
 .gridrow .now { box-shadow: 0 0 0 2px var(--ink); }
 
 .nowchord span, .ask span { min-height: 1.5em; }
+.nowchord .next { animation: next .25s var(--out-ease); transform-origin: 0 100%; } .nowchord span span { transition: color .2s ease-out; } .nowchord .soon { color: var(--ink); }
 .bars { position: relative; max-height: 240px; overflow-y: auto; border-radius: var(--r); display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .bars div { background: var(--panel); padding: 8px; min-height: 40px; align-items: center; display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px; font-weight: 700; border-radius: var(--r); }
 .bars .now { background: var(--main); color: var(--dark); }
@@ -283,13 +301,13 @@ progress::-webkit-progress-bar { background: var(--deep); } progress::-webkit-pr
 .timeline [aria-current=true] { background: var(--main); color: var(--dark); }
 
 .stage { max-width: none; max-height: none; width: calc(100vw / var(--zoom)); height: calc(100dvh / var(--zoom)); margin: 0; background: var(--deep); border-radius: 0; }
-.stage[open] { display: flex; flex-direction: column; animation: none; }
+dialog.stage[open] { display: flex; flex-direction: column; animation: none; }
 .stage header, .stage footer { display: grid; gap: 8px; padding: 16px; background: var(--card); }
 .stage header { padding-top: max(16px, env(safe-area-inset-top)); border-bottom: 1px solid var(--edge); } .stage footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--edge); }
 .stage small { color: var(--dim); font-size: var(--f1); letter-spacing: var(--s1); font-variant-numeric: tabular-nums; } .stage small b { color: var(--ink); } .stage header strong { display: block; font-size: var(--f2); letter-spacing: var(--s2); line-height: 1.3; }
 .stage .btns { flex-wrap: nowrap; }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .facts > div + div { border-left: 1px solid var(--line); padding-left: 16px; } .facts small { display: block; } .facts b { font-size: var(--f3); letter-spacing: var(--s3); font-variant-numeric: tabular-nums; }
-.facts i { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-full); margin-left: 8px; background: var(--main); vertical-align: 2px; }
+.facts i { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-full); margin-left: 8px; background: var(--main); vertical-align: 2px; animation: blink .3s ease-out forwards; }
 .here { color: var(--ink); }
 .stagetools { border-bottom: 1px solid var(--edge); }
 .stagetext { flex: 1; overflow: auto; padding: 16px; line-height: 1.4; }
@@ -634,7 +652,6 @@ nav { background: var(--nav-bg); }
 .strip-beats i { position: relative; flex: none; width: 12px; height: 12px; border-radius: var(--r-full); background: var(--slate); box-shadow: 0 0 0 4px var(--raise); }
 .strip-beats .lv2 { background: var(--main); }
 .strip-beats .lv0 { background: var(--raise); outline: 2px solid var(--slate); outline-offset: -2px; }
-.strip-beats .hit { background: var(--ink); }
 .toollist { display: grid; gap: 8px; align-content: start; }
 .toollist h2 { font-size: var(--f3); letter-spacing: var(--s3); font-weight: 700; }
 .toollist button { display: flex; align-items: center; gap: 16px; padding: 8px 16px; min-height: 64px; text-align: left; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); }

@@ -24,9 +24,10 @@ const Scale = () => <svg className="strip-scale" viewBox="0 0 244 40" preserveAs
 
 /** The bar as set in Metronome: accents in the accent colour, silent beats hollow. It follows the click while it runs. */
 function Beats({ metro, beats }: { metro: MetroControl; beats: MetroConfig['beats'] }) {
-  const [at, setAt] = useState(-1)
-  useFrame(metro.playing, () => setAt(metro.now()?.beat ?? -1))
-  return <div className="strip-beats" aria-hidden="true">{beats.map((l, i) => <i key={i} className={`lv${l}${metro.playing && at === i ? ' hit' : ''}`} />)}</div>
+  const [at, setAt] = useState<string>()
+  useFrame(metro.playing, () => { const c = metro.now(); setAt(c ? `${c.bar}/${c.beat}` : undefined) })
+  const [bar, beat] = metro.playing && at ? at.split('/').map(Number) : []
+  return <div className="strip-beats" aria-hidden="true">{beats.map((l, i) => <i key={beat === i ? `${i} ${bar}` : i} className={`lv${l}${beat === i ? ' hit' : ''}`} />)}</div>
 }
 
 export function Home({ metro, timer }: { metro: MetroControl; timer: TimerControl }) {

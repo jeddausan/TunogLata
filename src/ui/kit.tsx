@@ -188,6 +188,11 @@ export function SaveAs({ label, onSave }: { label: string; onSave: (name: string
   )
 }
 
+/** The chord playing now. A new one comes up from the line that announced it, which lights up just before (`soon`). */
+export const NowChord = ({ name, moving, note, next, soon }: { name: string; moving: boolean; note?: string; next?: string; soon?: boolean }) => (
+  <div className="nowchord"><strong key={moving ? name : ''} className={moving ? 'next' : undefined}>{name}</strong><span>{note}{next && <span className={moving && soon ? 'soon' : undefined}>Next: {next}</span>}</span></div>
+)
+
 export function useFrame(active: boolean, fn: () => void) {
   const f = useRef(fn)
   f.current = fn

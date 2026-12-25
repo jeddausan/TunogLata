@@ -2,10 +2,12 @@ import { useBand } from './Band'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { T, keyName, rankKeys, type Key } from '../lib/harmony'
 import { isChordLine, isTabLine, parseChord, transposeSheet } from '../lib/theory'
+import { beatName } from '../lib/rhythm'
 import { newId, type Song } from '../lib/store'
 import { same } from '../lib/merge'
 import { useWakeLock } from '../lib/wake'
-import { Delete, Icon, PLAY, SaveAs, Seg, Sheet, Slider, Stepper, clock, useStore } from './kit'
+import { Delete, Icon, PLAY, SaveAs, Seg, Sheet, Slider, Stepper, clock, useFrame, useStore } from './kit'
+import type { MetroControl } from './Metronome'
 
 const SAMPLE = `[Verse]
 Am            F
@@ -47,7 +49,15 @@ export function SheetText({ text }: { text: string }) {
   })}</>
 }
 
-export function Songbook() {
+/** Blinks at the song's tempo, or with the metronome when that runs at the same one. */
+function TempoLight({ bpm, metro }: { bpm: number; metro: MetroControl }) {
+  const [start] = useState(() => performance.now()), now = () => beatName(metro.playing ? metro.now() : null, bpm, performance.now() - start)
+  const [beat, setBeat] = useState(now)
+  useFrame(true, () => setBeat(now()))
+  return <i key={beat} />
+}
+
+export function Songbook({ metro }: { metro: MetroControl }) {
   const { data, set, open } = useStore()
   const [tab, setTab] = useState<'songs' | 'sets'>('songs')
   const [edit, setEdit] = useState<Song | null>(null)
@@ -86,7 +96,7 @@ export function Songbook() {
       {edit && <SongEditor song={edit} exists={data.songs.some(s => s.id === edit.id)} onClose={() => setEdit(null)}
         onSave={s => { set(d => ({ songs: d.songs.some(x => x.id === s.id) ? d.songs.map(x => (x.id === s.id ? s : x)) : [...d.songs, s] })); setEdit(null) }}
         onDelete={() => { set(d => ({ songs: d.songs.filter(s => s.id !== edit.id), setlists: d.setlists.map(l => ({ ...l, songs: l.songs.filter(x => x !== edit.id) })) })); setEdit(null) }} />}
-      {stage && <Stage ids={stage.ids} start={stage.at} set={tab === 'sets' ? list?.name : undefined} onClose={() => setStage(null)} />}
+      {stage && <Stage metro={metro} ids={stage.ids} start={stage.at} set={tab === 'sets' ? list?.name : undefined} onClose={() => setStage(null)} />}
     </section>
   )
 }
@@ -120,7 +130,7 @@ function songKey(s: Song): string {
   return time.size ? moved(rankKeys(total, time)[0]) : '–'
 }
 
-function Stage({ ids, start, set: setName, onClose }: { ids: string[]; start: number; set?: string; onClose: () => void }) {
+function Stage({ metro, ids, start, set: setName, onClose }: { metro: MetroControl; ids: string[]; start: number; set?: string; onClose: () => void }) {
   const { data, set } = useStore()
   const [at, setAt] = useState(start)
   const [size, setSize] = useState(20)
@@ -174,7 +184,7 @@ function Stage({ ids, start, set: setName, onClose }: { ids: string[]; start: nu
       <header>
         <div className="between"><div><small>{setName ? <>Setlist: <b>{setName}</b></> : 'Songbook'}</small><strong>{ids.length > 1 ? `Song ${at + 1} of ${ids.length}: ` : ''}{song?.title ?? 'Deleted song'}</strong></div>
           <div className="btns"><button className="round" aria-label="Tools" aria-expanded={tools} onClick={() => setTools(!tools)}><Icon d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5" /></button><button className="round" aria-label="Close" onClick={onClose}>✕</button></div></div>
-        <div className="facts"><div><small>Current Tempo</small><b>{song?.bpm ? <>{song.bpm} BPM <i style={{ animationDuration: `${60 / song.bpm}s` }} /></> : '–'}</b></div><div><small>Key</small><b>{song ? songKey(song) : '–'}</b></div></div>
+        <div className="facts"><div><small>Current Tempo</small><b>{song?.bpm ? <>{song.bpm} BPM <TempoLight bpm={song.bpm} metro={metro} /></> : '–'}</b></div><div><small>Key</small><b>{song ? songKey(song) : '–'}</b></div></div>
       </header>
       {tools && song && <div className="stagetools"><Stepper label="Key, in half steps" value={song.shift} min={-11} max={11} onChange={key} /><Stepper label="Text size" value={size} min={12} max={44} step={2} onChange={setSize} /></div>}
       <div className="stagetext" ref={box} style={{ fontSize: size }} onScroll={mark}>{song ? <SheetText text={transposeSheet(song.body, song.shift)} /> : null}</div>
