@@ -26,10 +26,13 @@ export async function listOutputs(): Promise<{ id: string; name: string }[]> {
 /** Only some browsers, mostly on computers, let a web app choose where its sound goes. */
 export const canPickOutput = () => typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype
 
+/** True when the phone has stopped or silenced the microphone. */
+export const inputLost = (s: MediaStream) => !!s.getAudioTracks?.().some(t => t.readyState === 'ended' || t.muted)
+
 /** Everything that listens shares one stream: phones silence the first one when a second is opened. */
 let held: { key: string; stream: Promise<MediaStream>; live?: MediaStream; users: number } | null = null
 export async function borrowInput(): Promise<{ stream: MediaStream; giveBack: () => boolean }> {
-  if (!held || held.key !== chosen || held.live?.getAudioTracks().some(t => t.readyState === 'ended')) held = { key: chosen, stream: inputStream(), users: 0 }
+  if (!held || held.key !== chosen || (held.live && inputLost(held.live))) held = { key: chosen, stream: inputStream(), users: 0 }
   const mine = held
   mine.users++
   try { mine.live = await mine.stream } catch (e) { if (held === mine) held = null; throw e }

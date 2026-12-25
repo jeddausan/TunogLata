@@ -8,6 +8,11 @@ const NOBODY = 'No device is showing that code. Check it and try again.'
 const OFFLINE = 'Can’t reach the pairing service. Check your internet connection and try again.'
 const BLOCKED = 'The two devices couldn’t connect. Put them on the same Wi-Fi and try again.'
 const QUIET = 30_000
+/** Tells how long this app was asleep between two checks, so that time isn't counted against the others. */
+export function sleepWatch(every: number, now = Date.now) {
+  let last = now()
+  return () => { const gap = now() - last - every; last += gap + every; return gap > every ? gap : 0 }
+}
 
 /** Only for tests: a pairing server on this computer. */
 const LOCAL: string = import.meta.env.VITE_SYNC_SERVER ?? ''
@@ -44,7 +49,8 @@ export async function lead(on: Events, tries = 3): Promise<Link> {
     c.on('close', () => drop(c)); c.on('error', () => drop(c))
   })
   peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect() })
-  const prune = setInterval(() => { for (const [c, at] of seen) if (Date.now() - at > QUIET) drop(c) }, 5000)
+  const slept = sleepWatch(5000)
+  const prune = setInterval(() => { const away = slept(); for (const [c, at] of seen) if (away) seen.set(c, at + away); else if (Date.now() - at > QUIET) drop(c) }, 5000)
   return {
     code,
     send: (m, to) => { for (const c of seen.keys()) if (!to || c.peer === to) void c.send(m) },
@@ -80,7 +86,8 @@ export async function join(code: string, on: Events): Promise<Link> {
       const c = peer.connect(name(code), { reliable: true })
       c.on('open', () => {
         joined = true; heard = Date.now(); clearTimeout(limit)
-        watch = setInterval(() => { if (Date.now() - heard > QUIET) lost() }, 5000)
+        const slept = sleepWatch(5000)
+        watch = setInterval(() => { const away = slept(); if (away) heard += away; else if (Date.now() - heard > QUIET) lost() }, 5000)
         ok({ code, send: m => void c.send(m), close })
       })
       c.on('data', raw => { const m = readMsg(raw); if (m) { heard = Date.now(); on.message(m, r => void c.send(r), c.peer) } })

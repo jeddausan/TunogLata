@@ -1,4 +1,4 @@
-import { borrowInput } from './input'
+import { borrowInput, inputLost } from './input'
 import { Sequencer, barShift, type Click, type MetroConfig, type SoundId } from './rhythm'
 
 let ctx: AudioContext | null = null
@@ -12,11 +12,18 @@ export function takeOver(stop: () => void) {
 export function release(stop: () => void) { if (stopCurrent === stop) stopCurrent = null }
 
 /** One shared context. Call from a tap, since phones block audio until then. */
+/** Runs when the player comes back to the app, and on each tap, since some phones wait for one. Returns how to stop. */
+function onReturn(f: () => void) {
+  const go = () => { if (document.visibilityState === 'visible') f() }
+  const on = [[document, 'visibilitychange'], [document, 'pointerdown'], [document, 'keydown'], [window, 'focus'], [window, 'pageshow']] as const
+  on.forEach(([t, e]) => t.addEventListener(e, go))
+  return () => on.forEach(([t, e]) => t.removeEventListener(e, go))
+}
 export function audio(): AudioContext {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' })
-    // Phone calls and other apps can pause audio; pick it up again on return.
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ctx!.state !== 'running') void ctx!.resume() })
+    // Phone calls and other apps can pause audio; pick it up again on return, or at the next tap.
+    onReturn(() => { if (ctx!.state !== 'running') void ctx!.resume() })
   }
   if (ctx.state !== 'running') void ctx.resume()
   return ctx
@@ -66,16 +73,33 @@ export async function openMic(): Promise<Mic> {
   if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('No microphone access', 'NotSupportedError')
   audioMode('play-and-record')
   const c = audio()
-  const { stream, giveBack } = await borrowInput()
-  const src = c.createMediaStreamSource(stream)
+  let lent = await borrowInput()
+  let src = c.createMediaStreamSource(lent.stream)
   const analyser = c.createAnalyser()
   analyser.fftSize = 16384
   const gain = c.createGain()
   src.connect(gain).connect(analyser)
+  // A phone may take the microphone while another app is in front. Open it again, keeping what listens to it connected.
+  let closed = false, opening = false, wait: ReturnType<typeof setTimeout> | undefined
+  const revive = async () => {
+    if (closed || opening || document.visibilityState !== 'visible' || !inputLost(lent.stream)) return
+    opening = true
+    try {
+      const next = await borrowInput()
+      if (closed) next.giveBack()
+      else { src.disconnect(); lent.giveBack(); lent = next; src = c.createMediaStreamSource(next.stream); src.connect(gain); watch() }
+    } catch { /* tried again at the next tap */ }
+    opening = false
+  }
+  // A moment's grace, because a muted microphone often comes back by itself.
+  const soon = () => { clearTimeout(wait); wait = setTimeout(() => void revive(), 600) }
+  const watch = () => lent.stream.getAudioTracks?.().forEach(t => t.addEventListener('ended', soon))
+  watch()
+  const stop = onReturn(soon)
   return {
-    gain, analyser, rate: c.sampleRate, stream,
+    gain, analyser, rate: c.sampleRate, get stream() { return lent.stream },
     // The phone leaves recording mode only when nothing else is still listening.
-    close: () => { src.disconnect(); if (giveBack()) audioMode('playback') },
+    close: () => { closed = true; clearTimeout(wait); stop(); src.disconnect(); if (lent.giveBack()) audioMode('playback') },
   }
 }
 
