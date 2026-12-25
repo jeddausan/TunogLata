@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BANDS, FX_PRESETS, NOTE_LENGTHS, meters, output, type Fx, type NoteLength, type Space } from '../lib/fx'
 import { audio, micProblem, release, startSteps, takeOver } from '../lib/audio'
 import { isLive, onLive, startLive, stopLive } from '../lib/live'
@@ -9,33 +9,41 @@ import { useWakeLock } from '../lib/wake'
 import { Delete, Icon, Knob, PLAY, STOP, SaveAs, Sheet, Slider, Toggle, useFrame, useHeadphones, useStore } from './kit'
 
 const hz = (f: number) => (f >= 1000 ? `${f / 1000}k` : `${f}`)
-const W = 320, H = 150, TOP = 8, X = (i: number) => 16 + (i * (W - 32)) / 9, Y = (db: number) => TOP + ((12 - db) / 24) * (H - TOP * 2)
+const W = 320, TOP = 8, X = (i: number) => 16 + (i * (W - 32)) / 9
 
 /** Smooth line through the ten points. */
-function curve(eq: number[]) {
+function curve(eq: number[], Y: (db: number) => number) {
   const q = eq.map((v, i) => [X(i), Y(v)])
   return q.slice(1).reduce((d, [x, y], i) => { const [px, py] = q[i], a = q[i - 1] ?? q[i], b = q[i + 2] ?? [x, y]; return `${d} C${px + (x - a[0]) / 6} ${py + (y - a[1]) / 6} ${x - (b[0] - px) / 6} ${y - (b[1] - py) / 6} ${x} ${y}` }, `M${q[0][0]} ${q[0][1]}`)
 }
 
 export function Equalizer({ eq, onChange }: { eq: number[]; onChange: (eq: number[]) => void }) {
   const box = useRef<SVGSVGElement>(null)
+  // Drawn to the shape of its card, so circles stay round when the card is taller.
+  const [H, setH] = useState(150)
+  useLayoutEffect(() => {
+    const look = new ResizeObserver(([e]) => { const { width, height } = e.contentRect; if (width && height) setH((W * height) / width) })
+    look.observe(box.current!.parentElement!)
+    return () => look.disconnect()
+  }, [])
+  const Y = (db: number) => TOP + ((12 - db) / 24) * (H - TOP * 2)
   const [hold, setHold] = useState(-1)
   const put = (i: number, db: number) => onChange(eq.map((v, k) => (k === i ? Math.max(-12, Math.min(12, Math.round(db * 2) / 2)) : v)))
   const at = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H } }
   const db = (y: number) => 12 - ((y - TOP) / (H - TOP * 2)) * 24
   return (
     <div className="eq">
-      <svg ref={box} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Graphic EQ"
+      <div className="eqbox"><svg ref={box} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Graphic EQ"
         onPointerDown={e => { const p = at(e), i = Math.max(0, Math.min(9, Math.round((p.x - 16) / ((W - 32) / 9)))); e.currentTarget.setPointerCapture(e.pointerId); setHold(i); put(i, db(p.y)) }}
         onPointerMove={e => { if (hold >= 0) put(hold, db(at(e).y)) }} onPointerUp={() => setHold(-1)} onPointerCancel={() => setHold(-1)}>
         <defs><linearGradient id="eqline"><stop offset="0" stopColor="var(--clap)" /><stop offset=".5" stopColor="var(--ring)" /><stop offset="1" stopColor="var(--clap)" /></linearGradient>
           <linearGradient id="eqfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--clap)" stopOpacity=".25" /><stop offset="1" stopColor="var(--ring)" stopOpacity="0" /></linearGradient></defs>
         <path className="mid" d={`M8 ${Y(0)}H${W - 8}`} />
         {BANDS.map((_, i) => <g key={i}><path className="rail" d={`M${X(i)} ${TOP}V${H - TOP}`} /><path className="stem" d={`M${X(i)} ${Y(eq[i])}V${H - TOP}`} /></g>)}
-        <path fill="url(#eqfill)" d={`${curve(eq)} V${H - TOP} H${X(0)} Z`} /><path className="line" d={curve(eq)} stroke="url(#eqline)" />
+        <path fill="url(#eqfill)" d={`${curve(eq, Y)} V${H - TOP} H${X(0)} Z`} /><path className="line" d={curve(eq, Y)} stroke="url(#eqline)" />
         {BANDS.map((f, i) => <circle key={f} cx={X(i)} cy={Y(eq[i])} r={hold === i ? 9 : 6} role="slider" tabIndex={0} aria-label={`${hz(f)} hertz`} aria-valuemin={-12} aria-valuemax={12} aria-valuenow={eq[i]}
           onKeyDown={e => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); put(i, eq[i] + d) } }} />)}
-      </svg>
+      </svg></div>
       <div className="freqs" aria-hidden="true">{BANDS.map((f, i) => <span key={f} className={hold === i ? 'on' : ''}>{hold === i ? `${eq[i] > 0 ? '+' : ''}${eq[i]}` : hz(f)}</span>)}</div>
     </div>
   )
@@ -93,7 +101,7 @@ export function Effects() {
   })
   const mine = data.fxPresets.find(x => `mine:${x.id}` === fx.preset)
   return (
-    <section className="page split">
+    <section className="page split fxpage">
       <div className="col">
       <div className="card">
         <Toggle label="Effects" on={fx.on} onChange={on => set(d => ({ fx: { ...d.fx, on } }))} />
@@ -124,9 +132,9 @@ export function Effects() {
       <div className="card" ref={bars}><div className="between"><strong>Master Output</strong><small>dB</small></div>
         <div className="vu" role="img" aria-label="Output level, left and right"><span>L</span><i className="l" /><span>R</span><i className="r" /></div><div className="scale vuscale" aria-hidden="true">{[-48, -36, -24, -12, 0, '+6'].map(n => <span key={n}>{n}</span>)}</div>
         <Toggle label="Limiter" on={fx.limiter} onChange={limiter => change({ limiter })} /></div>
+      </div>
       {error && <p className="error" role="alert">{error}</p>}
       <p className="hint">Effects shape everything the app plays: songs, recordings, grooves and backing tracks. Live input adds a short delay on phones. Use headphones with it, or it will squeal.</p>
-      </div>
       <div className="dock"><button className={source === 'riff' ? 'big live' : 'big'} onClick={riff}><Icon d={source === 'riff' ? STOP : PLAY} />{source === 'riff' ? 'Stop riff' : 'Test riff'}</button><button className={hearing ? 'big live' : 'big alt'} onClick={() => { if (hearing) void live(); else phones.ask(() => void live()) }}>{hearing ? 'Stop input' : 'Live input'}</button></div>
       {phones.sheet}
       {menu && <Sheet menu title="My presets" onClose={() => setMenu(false)}>
