@@ -17,6 +17,8 @@ export function youtubeId(text: string): string | null {
     return /^[\w-]{11}$/.test(id) ? id : null
   } catch { return null }
 }
+/** Chord charts other people wrote, found on the web. KLÉVO opens the search and copies nothing. */
+export const chordResults = (song: string) => `https://www.google.com/search?q=${encodeURIComponent(`${song} chords`)}`
 export const youtubeResults = (q: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`
 
 const plain = (s: unknown) => String(s ?? '').replace(/&(#39|quot|amp|lt|gt);/g, (_, c) => ({ '#39': "'", quot: '"', amp: '&', lt: '<', gt: '>' })[c as string]!).trim().slice(0, 120)
