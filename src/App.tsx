@@ -223,7 +223,7 @@ export function App() {
         {sub === 'groove' && <Groove />}
         {sub === 'backing' && <Backing />}
         {sub === 'play' && <PlayAlong />}
-        {sub === 'book' && <Songbook />}
+        {sub === 'book' && <Songbook metro={ctl} />}
         {sub === 'record' && <Studio />}
         {sub === 'today' && <Today timer={timer} />}
         {sub === 'exercises' && <Exercises />}

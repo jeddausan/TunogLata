@@ -56,6 +56,10 @@ export const DEFAULT_METRO: MetroConfig = {
 
 export interface Click { time: number; bar: number; beat: number; sub: number; level: Level; silent: boolean; bpm: number }
 
+/** The beat a tempo light is on. It follows the metronome when that runs at the same tempo, so the two never disagree. */
+export const beatName = (click: Click | null, bpm: number, ms: number) =>
+  click && Math.round(click.bpm) === Math.round(bpm) ? `${click.bar}/${click.beat}` : String(Math.floor((ms * bpm) / 60000))
+
 /** Trainer moves toward its target from either side and never passes it. */
 export function trainedBpm(bpm: number, t: MetroConfig['trainer']) {
   if (bpm === t.target) return bpm

@@ -12,7 +12,7 @@ import { chordResults, fetchSong, type Find } from '../lib/search'
 import { useDrill } from './Drill'
 import { Search } from './Search'
 import { Video } from './Video'
-import { Delete, Seg, Stepper, Toggle, clock, useFrame, useStore } from './kit'
+import { Delete, NowChord, Seg, Stepper, Toggle, clock, useFrame, useStore } from './kit'
 import { ScaleNotes } from './Detector'
 
 const SPEEDS = Array.from({ length: 23 }, (_, i) => 40 + i * 5)
@@ -169,7 +169,7 @@ export function PlayAlong() {
   const moved = (c: number) => (c < 0 ? c : (((Math.floor(c / 8) + shift + 12) % 12) * 8 + (c % 8)))
   const key = found?.key ? { ...found.key, root: (found.key.root + shift + 12) % 12 } : null
   const idx = found ? found.segments.findIndex(s => time >= s.start && time < s.end) : -1
-  const seg = idx >= 0 ? found!.segments[idx] : null
+  const seg = idx >= 0 ? found!.segments[idx] : null, after = idx >= 0 ? found!.segments[idx + 1] : undefined
   useEffect(() => { const r = rowRef.current; if (playing && r) { const box = r.parentElement!; box.scrollTo({ top: r.offsetTop - box.clientHeight / 2, behavior: 'smooth' }) } }, [idx, playing])
   const looped = drill.looped
   const toBacking = () => {
@@ -206,7 +206,7 @@ export function PlayAlong() {
       {track && <>
         <h2 className="songname">{track.name}</h2>
         {find && <p className="hint">By {find.artist || 'an artist'} on <a href={find.page} target="_blank" rel="noopener">Audius</a>. Needs internet each time you open it.</p>}
-        {found && <div className="nowchord"><strong>{seg ? (seg.chord < 0 ? '–' : chordName(moved(seg.chord), key)) : '–'}</strong><span>{seg && seg.chord >= 0 ? `Notes: ${chordNotes(moved(seg.chord)).map(n => spell(n, key)).join(', ')}. ` : ''}{found.segments[idx + 1] && idx >= 0 ? `Next: ${chordName(moved(found.segments[idx + 1].chord), key)}` : ''}</span></div>}
+        {found && <NowChord name={seg && seg.chord >= 0 ? chordName(moved(seg.chord), key) : '–'} moving={playing} note={seg && seg.chord >= 0 ? `Notes: ${chordNotes(moved(seg.chord)).map(n => spell(n, key)).join(', ')}. ` : undefined} next={after && chordName(moved(after.chord), key)} soon={!!after && after.start - time <= (0.6 * speed) / 100} />}
         <div className="track">
           {drill.band}
           <input type="range" aria-label="Position in song" min={0} max={length || 1} step={0.01} value={Math.min(time, length || 1)} onChange={e => seek(Number(e.target.value))} />

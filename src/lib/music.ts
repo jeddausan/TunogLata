@@ -52,3 +52,9 @@ export function readPitch(freq: number, a4: number, notes: number[], locked: num
   const nearest = Math.round(midi)
   return { target: nearest, cents: (midi - nearest) * 100, stringIndex: null }
 }
+
+/** Within this many cents, a string is in tune. */
+export const IN_TUNE = 4
+/** The string that has reached its note. It stays that one while the pitch wobbles, so it is only announced once. */
+export const landed = (was: number | null, string: number | null, cents: number) =>
+  Math.abs(cents) <= IN_TUNE || (was === string && Math.abs(cents) <= 10) ? string : null

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { TUNINGS, midiToFreq, noteName, octave, readPitch, type Reading, type Tuning } from '../lib/music'
+import { IN_TUNE, TUNINGS, landed, midiToFreq, noteName, octave, readPitch, type Reading, type Tuning } from '../lib/music'
 import { Smoother, detectPitch } from '../lib/pitch'
 import { audioMode, micProblem, openMic, release, startTone, takeOver, type Mic } from '../lib/audio'
 import { useWakeLock } from '../lib/wake'
@@ -25,6 +25,7 @@ export function Tuner() {
   const [mode, setMode] = useState<'mic' | 'tones'>('mic')
   const [locked, setLocked] = useState<number | null>(null)
   const [reading, setReading] = useState<Reading | null>(null)
+  const [done, setDone] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [mic, setMic] = useState<Mic | null>(null)
   const [opening, setOpening] = useState(false)
@@ -42,7 +43,7 @@ export function Tuner() {
   useWakeLock(!!mic || tone !== null)
 
   const quiet = useRef(() => {
-    micRef.current?.close(); micRef.current = null; setMic(null); setReading(null)
+    micRef.current?.close(); micRef.current = null; setMic(null); setReading(null); setDone(null)
     stopTone.current?.(); stopTone.current = null; setTone(null)
   }).current
   useEffect(() => { alive.current = true; return () => { alive.current = false; quiet(); release(quiet) } }, [quiet])
@@ -66,7 +67,7 @@ export function Tuner() {
     // The newest 8192 samples are enough for a low B and keep the needle quick.
     buf.current.set(big.current.subarray(big.current.length - 8192))
     const p = detectPitch(buf.current, mic!.rate)
-    if (p) { last.current.heard = now; setReading(readPitch(smooth.current.push(p.freq), data.a4, tuning.notes, locked)) }
+    if (p) { last.current.heard = now; const r = readPitch(smooth.current.push(p.freq), data.a4, tuning.notes, locked); setReading(r); setDone(was => landed(was, r.stringIndex, r.cents)) }
     else if (now - last.current.heard > 1500 && reading) { smooth.current.reset(); setReading(null) }
   })
 
@@ -79,7 +80,7 @@ export function Tuner() {
 
   const cents = reading ? Math.round(reading.cents) : 0
   const hz = reading ? midiToFreq(reading.target + reading.cents / 100, data.a4) - midiToFreq(reading.target, data.a4) : 0
-  const ok = !!reading && Math.abs(reading.cents) <= 4
+  const ok = !!reading && Math.abs(reading.cents) <= IN_TUNE
   const shown = reading ? reading.target : mode === 'tones' && tone !== null ? tuning.notes[tone] : locked !== null ? tuning.notes[locked] : null
   const status = reading
     ? ok ? 'In tune' : cents < 0 ? 'Too low, tighten' : 'Too high, loosen'
@@ -104,7 +105,7 @@ export function Tuner() {
       </div>
       <div className="strings" style={{ gridTemplateColumns: `repeat(${tuning.notes.length}, 1fr)` }}>
         {tuning.notes.map((n, i) => (
-          <button key={i} aria-pressed={active === i} className={active === i && ok ? 'ok' : ''} onClick={() => tapString(i)}><span>{noteName(n)}<sub>{octave(n)}</sub></span>
+          <button key={i} aria-pressed={active === i} className={(active === i && ok ? 'ok' : '') + (done === i ? ' landed' : '')} onClick={() => tapString(i)}><span>{noteName(n)}<sub>{octave(n)}</sub></span>
           </button>
         ))}
       </div>
