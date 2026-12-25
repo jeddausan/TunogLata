@@ -1,10 +1,10 @@
-import { names, pick } from '../lib/raffle'
+import { names, pick, remaining } from '../lib/raffle'
 import type { Saved } from '../lib/store'
 
 export function Raffle({ saved, save }: { saved: Saved; save: (part: Partial<Saved>) => void }) {
   const all = names(saved.raffle)
-  const drawn = saved.drawn.filter(n => all.includes(n))
-  const left = all.length - drawn.length
+  const drawn = saved.drawn // kept even when the list is edited
+  const left = remaining(all, drawn).length
   const winner = drawn.at(-1)
   const draw = () => {
     const name = pick(all, drawn)
@@ -13,7 +13,7 @@ export function Raffle({ saved, save }: { saved: Saved; save: (part: Partial<Sav
   return (
     <>
       <section className="card center">
-        <strong className="winner" key={winner} aria-live="assertive">{winner ?? 'Who will it be?'}</strong>
+        <div aria-live="assertive"><strong className="winner" key={winner}>{winner ?? 'Who will it be?'}</strong></div>
         <button className="main" onClick={draw} disabled={!left}>Draw a name</button>
         <span>{!all.length ? 'Type names below to start.' : left ? `${left} left` : 'Everyone has been drawn.'}</span>
       </section>

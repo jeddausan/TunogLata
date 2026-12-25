@@ -2,6 +2,14 @@ import { seeded, shuffle, type Rand } from './random'
 
 export const LETTERS = ['B', 'I', 'N', 'G', 'O']
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
+export const cardNumber = (rand: Rand = Math.random) => 10000 + Math.floor(rand() * 90000)
+export const isCardNumber = (n: number) => Number.isInteger(n) && n >= 10000 && n <= 99999
+
+/** The game code in a link. Chat apps may encode spaces in it. */
+export function codeFromHash(raw: string): string {
+  try { return cleanCode(decodeURIComponent(raw)) } catch { return cleanCode(raw) }
+}
+
 export const letterFor = (n: number) => LETTERS[Math.floor((n - 1) / 15)]
 
 const range = (from: number) => Array.from({ length: 15 }, (_, i) => from + i)

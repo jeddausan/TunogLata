@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
-import { fresh, KEY, load, type Saved } from '../lib/store'
+import { KEY, load, update, type Saved } from '../lib/store'
+
+// Reading `localStorage` itself throws where storage is blocked, so reach it late.
+const storage = { getItem: (k: string) => localStorage.getItem(k), setItem: (k: string, v: string) => localStorage.setItem(k, v) }
 
 export function useSaved() {
-  const [saved, set] = useState<Saved>(() => {
-    try { return load(localStorage) } catch { return fresh() }
-  })
+  const [saved, set] = useState<Saved>(() => load(storage))
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(saved)) } catch { /* private mode: play on without saving */ }
-  }, [saved])
-  return [saved, (part: Partial<Saved>) => set(s => ({ ...s, ...part }))] as const
+    const other = (e: StorageEvent) => { if (e.key === KEY) set(load(storage)) }
+    addEventListener('storage', other)
+    return () => removeEventListener('storage', other)
+  }, [])
+  return [saved, (part: Partial<Saved>) => set(s => update(storage, s, part))] as const
 }
 
 export function useHash() {

@@ -37,3 +37,12 @@ export function load(storage: Pick<Storage, 'getItem'>): Saved {
     return fresh()
   }
 }
+
+/** Applies a change on top of what is stored, so another open tab is not erased. */
+export function update(storage: Pick<Storage, 'getItem' | 'setItem'>, current: Saved, part: Partial<Saved>): Saved {
+  let base = current
+  try { if (storage.getItem(KEY) !== null) base = load(storage) } catch { /* blocked: keep what is in memory */ }
+  const next = { ...base, ...part }
+  try { storage.setItem(KEY, JSON.stringify(next)) } catch { /* private mode: play on without saving */ }
+  return next
+}

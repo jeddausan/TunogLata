@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { DECKS, secondsLeft, shuffle } from '../lib/charades'
+import { DECKS } from '../lib/charades'
+import { secondsLeft } from '../lib/countdown'
+import { shuffle } from '../lib/random'
 import { useAwake, useNow } from './hooks'
 
 type Round = { words: string[]; at: number; start: number; end: number; right: string[] }
@@ -24,7 +26,7 @@ export function Charades() {
     </>
   )
 
-  if (now < round.start) return <div className="stage"><strong>{secondsLeft(round.start, now) || 1}</strong><span>Get ready</span></div>
+  if (now < round.start) return <div className="stage"><strong>{secondsLeft(round.start, now, 3) || 1}</strong><span>Get ready</span></div>
 
   const word = round.words[round.at]
   if (!word || !secondsLeft(round.end, now)) return (

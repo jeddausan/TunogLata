@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest'
 import { countdown } from '../src/lib/countdown'
 import { names, pick } from '../src/lib/raffle'
-import { secondsLeft, shuffle, DECKS } from '../src/lib/charades'
+import { DECKS } from '../src/lib/charades'
+import { secondsLeft } from '../src/lib/countdown'
+import { shuffle } from '../src/lib/random'
 import { load } from '../src/lib/store'
 
 test('counts down to the next local New Year', () => {

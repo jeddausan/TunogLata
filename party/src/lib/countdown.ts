@@ -10,3 +10,6 @@ export function countdown(now: Date) {
     seconds: left % 60,
   }
 }
+
+/** Whole seconds until an end time. Read from the clock, so a sleeping phone stays right. */
+export const secondsLeft = (end: number, now: number, most = Infinity) => Math.min(most, Math.max(0, Math.ceil((end - now) / 1000)))

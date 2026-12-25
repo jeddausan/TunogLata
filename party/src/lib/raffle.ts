@@ -9,7 +9,13 @@ export function names(text: string): string[] {
   return [...seen.values()]
 }
 
+/** Names not drawn yet, whatever their capitals. */
+export function remaining(all: readonly string[], drawn: readonly string[]): string[] {
+  const gone = new Set(drawn.map(n => n.toLowerCase()))
+  return all.filter(n => !gone.has(n.toLowerCase()))
+}
+
 export function pick(all: readonly string[], drawn: readonly string[], rand: Rand = Math.random): string | null {
-  const left = all.filter(n => !drawn.includes(n))
+  const left = remaining(all, drawn)
   return left.length ? left[Math.floor(rand() * left.length)] : null
 }

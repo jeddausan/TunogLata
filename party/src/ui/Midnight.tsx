@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { countdown } from '../lib/countdown'
-import { secondsLeft } from '../lib/charades'
+import { countdown, secondsLeft } from '../lib/countdown'
 import { useAwake, useNow } from './hooks'
 
 export function Midnight() {
@@ -8,7 +7,7 @@ export function Midnight() {
   const now = useNow()
   const [preview, setPreview] = useState(0) // end time of a 10 second test run
   const real = countdown(now)
-  const test = preview ? secondsLeft(preview, now.getTime()) : null
+  const test = preview ? secondsLeft(preview, now.getTime(), 10) : null
   const party = test === 0 || (test === null && real.newYear)
   const clock = [real.hours, real.minutes, real.seconds].map(n => String(n).padStart(2, '0')).join(':')
   return (
@@ -18,7 +17,7 @@ export function Midnight() {
         : test !== null ? <strong className="big">{test}</strong>
         : (
           <>
-            <span>{real.days > 0 ? `${real.days} days and` : 'Almost there'}</span>
+            <span>{real.days > 0 ? `${real.days} ${real.days === 1 ? 'day' : 'days'} and` : 'Almost there'}</span>
             <strong className="big">{clock}</strong>
             <span>until {real.year}</span>
           </>

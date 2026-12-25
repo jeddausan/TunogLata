@@ -1,5 +1,5 @@
 import { countdown } from '../lib/countdown'
-import { cleanCode } from '../lib/bingo'
+import { codeFromHash } from '../lib/bingo'
 import { Host, Player } from './Bingo'
 import { Charades } from './Charades'
 import { Midnight } from './Midnight'
@@ -9,7 +9,7 @@ import { useHash, useNow, useSaved } from './hooks'
 export function App() {
   const [page, arg] = useHash()
   const [saved, save] = useSaved()
-  const code = cleanCode(arg ?? '')
+  const code = codeFromHash(arg ?? '')
   const titles: Record<string, string> = { bingo: 'Bingo', card: 'Your card', charades: 'Charades', raffle: 'Raffle', midnight: 'Midnight' }
   const title = titles[page]
   return (

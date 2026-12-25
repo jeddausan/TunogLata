@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { cardFor, cleanCode, drawOrder, hasBingo, LETTERS, letterFor, winningNumbers } from '../lib/bingo'
+import { cardFor, cardNumber, cleanCode, drawOrder, isCardNumber, hasBingo, LETTERS, letterFor, winningNumbers } from '../lib/bingo'
 import type { Saved } from '../lib/store'
 import { useAwake } from './hooks'
 
@@ -54,8 +54,7 @@ export function Host({ saved, save }: Props) {
     }
   }
   const number = Number(check)
-  const valid = Number.isInteger(number) && number >= 100 && number <= 999
-  const checked = valid ? cardFor(game, number) : null
+  const checked = isCardNumber(number) ? cardFor(game, number) : null
 
   return (
     <>
@@ -66,8 +65,8 @@ export function Host({ saved, save }: Props) {
         {copied && <p role="status">{copied}</p>}
       </section>
       <section className="card center">
-        <div className="ball" key={last} aria-live="assertive">
-          {last ? <><small>{letterFor(last)}</small>{last}</> : '?'}
+        <div aria-live="assertive">
+          <div className="ball" key={last}>{last ? <><small>{letterFor(last)}</small>{last}</> : '?'}</div>
         </div>
         <button className="main" onClick={next} disabled={called.length === 75}>
           {called.length === 75 ? 'All numbers called' : 'Call next number'}
@@ -85,7 +84,7 @@ export function Host({ saved, save }: Props) {
       </section>
       <section className="card">
         <label htmlFor="check">Someone shouted Bingo? Type their card number.</label>
-        <input id="check" inputMode="numeric" maxLength={3} value={check} onChange={e => setCheck(e.target.value)} />
+        <input id="check" inputMode="numeric" maxLength={5} value={check} onChange={e => setCheck(e.target.value)} />
         {checked && (
           <>
             <p role="status" className={hasBingo(checked, called) ? 'good' : 'bad'}>
@@ -107,7 +106,7 @@ export function Host({ saved, save }: Props) {
 
 export function Player({ code, saved, save }: Props & { code: string }) {
   useAwake()
-  const [spare] = useState(() => 100 + Math.floor(Math.random() * 900))
+  const [spare] = useState(() => cardNumber())
   const number = saved.cards[code] ?? spare
   useEffect(() => { if (saved.cards[code] === undefined) save({ cards: { ...saved.cards, [code]: spare } }) }, [])
   const key = `${code}-${number}`
