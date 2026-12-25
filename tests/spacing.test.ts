@@ -67,13 +67,16 @@ describe('one accent', () => {
   })
   it('lets the background through the cards a little, and text stays readable over it', () => {
     const see = Number(css.match(/--glass: color-mix\(in srgb, var\(--card\) (\d+)%, transparent\)/)?.[1]) / 100, line = Number(css.match(/--string: color-mix\(in srgb, var\(--wire\) (\d+)%, transparent\)/)?.[1]) / 100
-    expect(see).toBeGreaterThanOrEqual(0.7); expect(see).toBeLessThanOrEqual(0.85)
+    expect(see).toBeGreaterThanOrEqual(0.5); expect(see).toBeLessThanOrEqual(0.6); expect(line).toBeGreaterThanOrEqual(0.4)
     const hex = (n: string) => { const h = css.match(new RegExp(`--${n}: (#[0-9a-f]{6})`))![1]; return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) }
     const over = (a: number[], b: number[], k: number) => a.map((x, i) => x * k + b[i] * (1 - k))
     const light = (c: number[]) => { const [r, g, b] = c.map(x => x / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
     // The worst place: small gray text on a card, with a string behind it at the brightest part of the page.
     const card = over(hex('card'), over(hex('wire'), hex('page-top'), line), see)
     expect((light(hex('dim')) + 0.05) / (light(card) + 0.05)).toBeGreaterThanOrEqual(4.5)
+    // Text straight on the page has no card to soften the string behind it, so it is lighter.
+    const page = over(hex('wire'), hex('page-top'), line)
+    expect((light(hex('loose')) + 0.05) / (light(page) + 0.05)).toBeGreaterThanOrEqual(4.5)
     for (const c of ['block', 'card', 'track-card', 'settings', 'toollist button']) expect(rest).toMatch(new RegExp(`:is\\([^)]*\\.${c}\\b[^)]*\\) \\{ background: var\\(--glass\\)`))
   })
   it('shows where you are without it', () => {
