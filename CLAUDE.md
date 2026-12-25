@@ -23,6 +23,7 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 - Dark only, no cream look. Main accent orange `#FF5625`, font Inter. Keep the UI compact and the header fixed.
 - Deep navy surfaces with the logo's orange `#FF592D`, purple `#832FC3` and teal `#0EEED6`; no colour sweeps or glows (the logo is the only multicolour thing). Orange is for actions and switched-on things; the chosen tab is raised grey with an orange underline. Buttons on cards are a shade lighter than the card.
 - Spacing: only 8, 16 and 24px. 8px inside a group, 24px between groups. One margin for everything. Equal padding on every side of a card. 8px between buttons.
+- Cards and buttons in one group are the same size (Jed's rule): equal heights in a row, equal widths, 8px corners. Only pop-ups have 16px corners.
 - Buttons need a 48px touch area. Most are drawn 40px tall with an invisible 4px extension, because the first version looked too big on a phone.
 - Animation: always ease-out, never linear. 200 to 300ms. List items appear a few milliseconds apart. Buttons press to 0.96 and spring back. Menus open from the button tapped.
 - Wide screens (960px and up, at least 560px tall): the tools are a side menu and screens marked `split` show two `.col` columns. Below that, the phone layout; check both.
