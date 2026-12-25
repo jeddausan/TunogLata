@@ -139,6 +139,10 @@ dialog.leaving { transform: scale(.96); }
 :is(.page, .col, .sheet, .group) > :nth-child(8) { animation-delay: 175ms; }
 :is(.page, .col, .sheet, .group) > :nth-child(n+9) { animation-delay: 200ms; }
 .toast { animation: show .2s ease-out; }
+.toast.undo { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 24px; }
+.toast.undo span { min-width: 0; overflow-wrap: anywhere; }
+.toast button { background: var(--bg); color: var(--ink); flex: none; }
+.notice { display: grid; gap: 16px; margin-bottom: 24px; }
 /* While the splash plays, the first screen waits, and the header leaves room for the arriving logo. */
 .booting .page > * { animation-play-state: paused !important; }
 :is(.booting, .landing) :is(.top .logo, .top h1) { opacity: 0; }
@@ -463,6 +467,7 @@ input[type=range].fader::-moz-range-thumb { width: 32px; height: 16px; border-ra
   main { max-width: 1040px; padding: calc(56px + var(--out)) var(--out) var(--out); }
   main:has(.dock) { padding-bottom: calc(16px + 56px + var(--out)); }
   .dock { left: calc(50% + var(--side) / 2); padding-bottom: 16px; }
+  .notice .btns > * { flex: none; }
   .toast { left: calc(50% + var(--side) / 2); bottom: calc(16px + 72px); }
   .page.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
   .page.split > * { grid-column: 1 / -1; }

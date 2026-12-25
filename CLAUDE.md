@@ -15,6 +15,7 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 
 - `src/lib/`: logic without UI. `src/ui/`: screens; `kit.tsx` has the shared controls. `src/style.css`: all design tokens are at the top.
 - Settings and saved items: localStorage `tunoglata.v1`. Every field goes through `clean()` in `src/lib/store.ts`, so add new fields there or they are lost. Never break data people already saved.
+- Saving goes through `sync()`, which merges with what another open tab saved (`src/lib/merge.ts`): a new saved list or record must be added to `LISTS` or `RECORDS` there. Sound and tempo settings stay per tab. The last good data is kept in `tunoglata.v1.last`, unreadable data in `tunoglata.v1.damaged`.
 - Recordings and song files: IndexedDB `tunoglata`, version 2 (`takes`, `tracks`, `projects`).
 
 ## Design rules
@@ -33,6 +34,7 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 ## Things that are easy to break
 
 - **Launch animation** (`index.html`, `src/main.tsx`): iPhone shows its own still picture first, so the animation waits until the page is visible, plus 450ms when installed. After a self-refresh it is skipped only if it already played. Reduce Motion turns it off on purpose.
+- **Never lose work:** leaving the Recorder keeps the take (`leave` in `src/ui/Studio.tsx`, never `halt`). Sheets with typed text pass `dirty`. Every delete uses `Delete` or `useUndo`, which offer Undo; a delete outside the store returns how to put it back.
 - **Updates:** the page reloads itself for a new version only within 20 seconds of opening and if nothing was touched.
 - **iPhone audio:** sound must start from a tap. The count-in plays and pauses the song during the tap so that it may start later (`unlock` in `src/ui/PlayAlong.tsx`).
 - **One microphone:** phones silence the first stream when a second opens. Always go through `openMic`, which shares one (`borrowInput` in `src/lib/input.ts`).

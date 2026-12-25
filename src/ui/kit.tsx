@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppData } from '../lib/store'
+import { merge } from '../lib/merge'
 
-export interface Store { data: AppData; set: (change: Partial<AppData> | ((d: AppData) => Partial<AppData>)) => void; say: (msg: string) => void; go: (page: string, open?: string) => void; /** Something the last `go` asked the screen to open. */ open: string }
+export interface Store { data: AppData; set: (change: Partial<AppData> | ((d: AppData) => Partial<AppData>)) => void; /** The newest data, also right after a `set`. */ peek: () => AppData; say: (msg: string, undo?: () => void) => void; go: (page: string, open?: string) => void; /** Something the last `go` asked the screen to open. */ open: string }
 export const StoreContext = createContext<Store>(null!)
 export const useStore = () => useContext(StoreContext)
 
@@ -47,7 +48,9 @@ addEventListener('click', e => {
 const zoom = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1
 
 /** With `menu` the panel sits right next to its button; otherwise it is a sheet that grows out of it. */
-export function Sheet({ title, menu, onClose, children }: { title: string; menu?: boolean; onClose: () => void; children: ReactNode }) {
+const SheetContext = createContext<(() => void) | null>(null)
+/** With `dirty`, closing asks first, so typed text is not lost by a tap outside. */
+export function Sheet({ title, menu, dirty, onClose, children }: { title: string; menu?: boolean; dirty?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [leaving, setLeaving] = useState(false)
   const [from] = useState(tapped)
@@ -74,22 +77,53 @@ export function Sheet({ title, menu, onClose, children }: { title: string; menu?
     addEventListener('orientationchange', turn)
     return () => removeEventListener('orientationchange', turn)
   }, [from, menu])
-  const close = () => { if (leaving) return; setLeaving(true); setTimeout(onClose, 200) }
+  const [asking, setAsking] = useState(0)
+  const leave = () => { if (leaving) return; setLeaving(true); setTimeout(onClose, 200) }
+  const close = () => (dirty ? setAsking(n => n + 1) : leave())
+  // The browser can close a dialog without asking the page (Android's back gesture), so it is opened again, with the question on top.
+  const shut = () => { if (leaving) return; if (dirty) { ref.current?.showModal(); setAsking(n => n + 1) } else leave() }
   return (
-    <dialog ref={ref} style={spot} className={(menu ? 'menu' : '') + (leaving ? ' leaving' : '')} aria-label={title} onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === ref.current) close() }}>
+    <SheetContext.Provider value={leave}>
+    <dialog ref={ref} style={spot} className={(menu ? 'menu' : '') + (leaving ? ' leaving' : '')} aria-label={title} onCancel={e => { e.preventDefault(); close() }} onClose={shut} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }} onClick={e => { if (e.target === ref.current) close() }}>
       <div className="sheet">
         <header><h2>{title}</h2><button onClick={close}>Close</button></header>
         {children}
       </div>
     </dialog>
+    {asking > 0 && <Sheet key={asking} menu title="Discard your changes?" onClose={() => setAsking(0)}>
+      <p>What you changed here isn’t saved yet.</p>
+      <div className="btns"><button onClick={() => setAsking(0)}>Keep editing</button><button className="danger" onClick={() => { setAsking(0); leave() }}>Discard</button></div>
+    </Sheet>}
+    </SheetContext.Provider>
   )
 }
 
-/** A delete button that asks once more before it acts. */
-export function Delete({ what, label = 'Delete', onDelete }: { what: string; label?: string; onDelete: () => void }) {
-  const [sure, setSure] = useState(false)
-  useEffect(() => { if (sure) { const t = setTimeout(() => setSure(false), 3000); return () => clearTimeout(t) } }, [sure])
-  return <button className={sure ? 'danger' : 'quiet'} aria-label={sure ? `Yes, delete ${what}` : `${label} ${what}`} onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? 'Tap again to confirm' : label}</button>
+type Back = void | (() => unknown)
+/** Runs a change and offers to take it back. `change` may return how to put back what is kept outside the store. */
+export function useUndo() {
+  const { peek, set, say } = useStore()
+  return async (text: string, change: () => Back | Promise<Back>) => {
+    const before = peek()
+    let back: Back
+    try { back = await change() } catch { return say('That didn’t work. Close KLÉVO, open it and try again.') }
+    const after = peek()
+    say(text, () => { if (after !== before) set(now => merge(after, before, now)); Promise.resolve(back?.()).catch(() => say('It could not be put back. This device may be out of space.')) })
+  }
+}
+
+/** A delete button that asks once more before it acts, then offers Undo. */
+export function Delete({ what, label = 'Delete', onDelete }: { what: string; label?: string; onDelete: () => Back | Promise<Back> }) {
+  const [sure, setSure] = useState(0)
+  const undoable = useUndo(), leave = useContext(SheetContext)
+  useEffect(() => { if (sure) { const t = setTimeout(() => setSure(0), 3000); return () => clearTimeout(t) } }, [sure])
+  const tap = () => {
+    if (!sure) return setSure(Date.now())
+    if (Date.now() - sure < 500) return // a double tap is not a yes
+    setSure(0)
+    void undoable(`${label === 'Remove' ? 'Removed' : 'Deleted'} ${what}`, onDelete)
+    leave?.() // the message with Undo is behind the open window
+  }
+  return <button className={sure ? 'danger' : 'quiet'} aria-label={sure ? `Yes, delete ${what}` : `${label} ${what}`} onClick={tap}>{sure ? 'Tap again to confirm' : label}</button>
 }
 
 /** Name box with a save button, shared by every tool that saves things. */

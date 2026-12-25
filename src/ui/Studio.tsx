@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { audio, audioMode, capture, makeTicker, micProblem, openMic, playClick, release, takeOver, type Capture, type Mic } from '../lib/audio'
 import { impulse, output } from '../lib/fx'
 import { KINDS, isBandTake, loudness, overdub, picture, stamp, type Kind, type Project, type Track } from '../lib/multi'
-import { projects, saveFile, takes, type Take } from '../lib/files'
+import { projects, readyProjects, saveFile, takes, type Take } from '../lib/files'
 import { loud, wav } from '../lib/shift'
 import { evened, level as levelAll, loudMix, presence, squeeze, type Clip } from '../lib/edit'
 import { Editor, type Range } from './Editor'
@@ -72,7 +72,9 @@ export function Studio({ band = false }: { band?: boolean }) {
 
   // Saved a moment after each change, and when leaving.
   const keep = useRef<Project | null>(null)
-  const flush = useRef(() => { const x = keep.current; keep.current = null; if (x) projects.put({ ...x, date: Date.now() }).catch(() => alive.current && setError('No space left on this device to save the project.')) }).current
+  const quick = useRef<Awaited<ReturnType<typeof readyProjects>> | null>(null)
+  const store = useRef((x: Project) => { const now = { ...x, date: Date.now() }; return quick.current ? quick.current.put(now).catch(() => projects.put(now)) : projects.put(now) }).current
+  const flush = useRef(() => { const x = keep.current; keep.current = null; if (x) store(x).catch(() => { keep.current ??= x; const why = 'No space left on this device to save the project.'; if (alive.current) setError(why); else say(why) }) }).current
   const edit = (f: (x: Project) => Project) => setP(o => { if (!o) return o; const n = f(o); if (band) n.band = true; keep.current = n; return n })
   const track = (id: string, c: Partial<Track>) => edit(x => ({ ...x, tracks: x.tracks.map(t => (t.id === id ? { ...t, ...c } : t)) }))
   useEffect(() => { const t = setTimeout(flush, 500); return () => clearTimeout(t) }, [p, flush])
@@ -85,10 +87,12 @@ export function Studio({ band = false }: { band?: boolean }) {
   const refresh = () => takes.all().then(l => alive.current && setList(l.filter(t => !!t.band === band))).catch(() => {})
   useEffect(() => {
     alive.current = true
+    readyProjects().then(q => { if (alive.current) quick.current = q; else q.close() }, () => {})
     projects.all().then(x => { const l = x.filter(mine); if (!alive.current) return; setAll(l); if (l[0]) void open(l[0]); else if (band) setNone(true); else void open(fresh()) }).catch(() => { if (alive.current) { setError('Projects can’t be saved in this browser mode.'); if (band) setNone(true); else void open(fresh()) } })
     void refresh()
-    addEventListener('pagehide', flush)
-    return () => { removeEventListener('pagehide', flush); halt(); release(halt); alive.current = false; flush() }
+    const hide = () => { leave(); flush() }
+    addEventListener('pagehide', hide)
+    return () => { removeEventListener('pagehide', hide); leave(); release(leave); alive.current = false; flush(); quick.current?.close(); quick.current = null }
   }, [])
   useEffect(() => () => { if (url) URL.revokeObjectURL(url.src) }, [url])
 
@@ -128,37 +132,57 @@ export function Studio({ band = false }: { band?: boolean }) {
     r.stopClick(); r.sources.forEach(s => { try { s.stop() } catch { /* not started */ } }); r.master.disconnect(); r.cap?.close(); r.mic?.close(); run.current = null
     if (alive.current) { setState('idle'); setLevel(0) }
   }).current
+  // Another tool or screen takes over: a recording is kept, not thrown away.
+  const finishing = useRef(() => {}), soFar = useRef(() => {})
+  const leave = useRef(() => { if (run.current?.cap) finishing.current(); else halt() }).current
+  useEffect(() => {
+    if (state !== 'record') return
+    const ask = (e: BeforeUnloadEvent) => { soFar.current(); e.preventDefault() }, away = () => { if (document.hidden) soFar.current() }
+    addEventListener('beforeunload', ask); document.addEventListener('visibilitychange', away)
+    return () => { removeEventListener('beforeunload', ask); document.removeEventListener('visibilitychange', away) }
+  }, [state])
   // Mute, solo and volume act at once while playing.
   useEffect(() => { const r = run.current; if (r && p) { const t = audio().currentTime; r.master.gain.setTargetAtTime(p.master, t, 0.02); p.tracks.forEach(x => { r.gains.get(x.id)?.gain.setTargetAtTime(loudness(x, p.tracks), t, 0.02); r.tones.get(x.id)?.set(x) }) } }, [p])
 
   const play = () => {
     if (state !== 'idle' || !length) return
-    takeOver(halt); audioMode('playback'); setError('')
+    takeOver(leave); audioMode('playback'); setError('')
     const from = pos >= length - 0.05 ? 0 : pos
     begin(from, 0, {}); setPos(from); setState('play')
   }
-  const finish = () => {
-    const r = run.current
-    if (!r) return
-    if (!r.cap || !r.armed) return halt()
-    const delay = (data.delay ?? 120) / 1000, rate = r.cap.rate, end = r.cap.until()
+  /** What has been recorded so far, laid into its track. */
+  const taken = () => {
+    const r = run.current, now = live.current.p
+    if (!r?.cap || !r.armed || !now) return null
+    const delay = (data.delay ?? 120) / 1000, rate = r.cap.rate, end = r.cap.until(), id = r.armed
     // What you played reached the app a little late, so it is moved back by the measured delay.
-    const x = end > r.t0 + delay ? r.cap.read(r.t0 + delay, end) : new Float32Array(0), id = r.armed, start = r.from
-    halt(); release(halt)
-    if (x.length < rate * 0.2) return
-    const t = live.current.p!.tracks.find(t => t.id === id), old = sound.current.get(id)
-    if (!t) return
+    const x = end > r.t0 + delay ? r.cap.read(r.t0 + delay, end) : new Float32Array(0)
+    const t = now.tracks.find(t => t.id === id), old = sound.current.get(id)
+    if (!t || x.length < rate * 0.2) return null
     const same = old && old.sampleRate === rate ? { start: t.start, x: old.getChannelData(0) } : null
-    const res = overdub(same, { start, x: loud(x) }, rate), b = audio().createBuffer(1, res.x.length, rate)
-    b.copyToChannel(res.x as Float32Array<ArrayBuffer>, 0); sound.current.set(id, b); setLoaded(n => n + 1)
-    track(id, { start: res.start, blob: wav([res.x], rate, 24) }); setPos(start)
+    const res = overdub(same, { start: r.from, x: loud(x) }, rate)
+    return { id, rate, x: res.x, from: r.from, project: { ...now, tracks: now.tracks.map(t => (t.id === id ? { ...t, start: res.start, blob: wav([res.x], rate, 24) } : t)) } }
   }
+  const finish = (left = false) => {
+    if (!run.current) return
+    const got = taken()
+    halt(); release(leave)
+    if (!got) return
+    const b = audio().createBuffer(1, got.x.length, got.rate)
+    b.copyToChannel(got.x as Float32Array<ArrayBuffer>, 0); sound.current.set(got.id, b); setLoaded(n => n + 1)
+    // Written now, not on the next draw: this screen may be closing.
+    keep.current = live.current.p = got.project; setP(got.project); setPos(got.from); flush()
+    if (left) say('Recording stopped and saved in Recorder')
+  }
+  // The phone or browser may close the app without another word, so what is recorded so far is saved while it goes on.
+  soFar.current = () => { const got = taken(); if (got) store(got.project).catch(() => {}) }
+  finishing.current = () => finish(true)
   const record = async () => {
     if (state === 'record') return finish()
     if (state === 'busy' || !p) return
     let id = p.tracks.some(t => t.id === arm) ? arm : p.tracks[0]?.id
     if (!id) { const t = make('bass'); edit(x => ({ ...x, tracks: [t] })); live.current.p = { ...p, tracks: [t] }; id = t.id }
-    setArm(id); takeOver(halt); halt(); setError(''); setState('busy')
+    setArm(id); takeOver(leave); halt(); setError(''); setState('busy')
     try {
       const mic = await openMic(), cap = await capture(mic)
       if (!alive.current) { cap.close(); mic.close(); return }
@@ -176,20 +200,20 @@ export function Studio({ band = false }: { band?: boolean }) {
       let m = 0; for (const v of small.current) m = Math.max(m, Math.abs(v))
       setLevel(l => Math.max(m, l * 0.9))
       if (t > LIMIT) finish()
-    } else if (t >= (r.until ?? length + ring(live.current.p!.tracks))) { const end = r.until ? r.from : 0; halt(); release(halt); setPos(end) }
+    } else if (t >= (r.until ?? length + ring(live.current.p!.tracks))) { const end = r.until ? r.from : 0; halt(); release(leave); setPos(end) }
   })
-  const pause = () => { if (state === 'record') finish(); else if (state === 'play') { const t = pos; halt(); release(halt); setPos(t) } }
+  const pause = () => { if (state === 'record') finish(); else if (state === 'play') { const t = pos; halt(); release(leave); setPos(t) } }
   const seek = (t: number) => { const on = state === 'play'; if (state === 'record') return; if (on) halt(); setPos(t); if (on) { begin(t, 0, {}); setState('play') } }
 
   const playPart = () => {
     const from = Math.min(range.from, length), to = Math.min(range.to, length)
-    halt(); takeOver(halt); audioMode('playback'); setError('')
+    halt(); takeOver(leave); audioMode('playback'); setError('')
     begin(from, 0, { until: to }); setPos(from); setState('play')
   }
   /** Keeps what was there, so the change can be taken back. */
   const remember = () => { history.current = [...history.current.slice(-9), { tracks: live.current.p!.tracks, sound: new Map(sound.current) }] }
   const reshape = (ids: string[], f: (c: Clip, rate: number) => Clip | null, trim?: number) => {
-    halt(); release(halt); remember()
+    halt(); release(leave); remember()
     const next = live.current.p!.tracks.map(t => {
       const b = sound.current.get(t.id)
       if (!b || !ids.includes(t.id)) return t
@@ -212,7 +236,7 @@ export function Studio({ band = false }: { band?: boolean }) {
   const undo = () => {
     const h = history.current.pop()
     if (!h) return
-    halt(); release(halt); lastTweak.current = ''; sound.current = h.sound
+    halt(); release(leave); lastTweak.current = ''; sound.current = h.sound
     edit(x => ({ ...x, tracks: h.tracks })); setLoaded(n => n + 1); setPos(0); setRange({ from: 0, to: 1e9 })
   }
 
@@ -233,11 +257,24 @@ export function Studio({ band = false }: { band?: boolean }) {
     } catch { setError('The mix could not be saved. The device may be out of space.') }
     if (alive.current) setState('idle')
   }
+  const relist = async () => { const l = (await projects.all()).filter(mine); if (alive.current) setAll(l); return l }
+  const dropTrack = (t: Track) => {
+    const id = p!.id, at = p!.tracks.indexOf(t), b = sound.current.get(t.id)
+    const back = (x: Project): Project => ({ ...x, tracks: [...x.tracks.slice(0, at), t, ...x.tracks.slice(at)] })
+    halt(); release(leave); sound.current.delete(t.id); edit(x => ({ ...x, tracks: x.tracks.filter(y => y.id !== t.id) }))
+    return async () => {
+      if (alive.current && live.current.p?.id === id) { if (b) sound.current.set(t.id, b); edit(back); setLoaded(n => n + 1); return }
+      const x = (await projects.all()).find(x => x.id === id)
+      if (x) await projects.put(back(x))
+    }
+  }
   const drop = async () => {
+    const gone = keep.current ?? p!
     halt(); keep.current = null
     await projects.remove(p!.id)
-    const l = (await projects.all()).filter(mine); setAll(l); setMenu(false)
+    const l = await relist()
     if (l[0]) void open(l[0]); else { setP(null); setNone(true) }
+    return async () => { await projects.put(gone); await relist(); if (alive.current) void open(gone) }
   }
   if (!p) return <section className="page wide">{none ? <p className="hint">No band recordings yet. In Mixer, start a band and tap Record everyone.</p> : <p className="hint">Opening your project…</p>}</section>
   const busy = state === 'record' || state === 'busy'
@@ -261,7 +298,7 @@ export function Studio({ band = false }: { band?: boolean }) {
             {editing && <u style={{ left: `${(Math.min(range.from, length) / total) * 100}%`, width: `${(Math.max(0, Math.min(range.to, length) - range.from) / total) * 100}%` }} />}
             <b style={{ left: `${(Math.max(0, pos) / total) * 100}%` }} />
           </button>
-          <div className="between vol"><input type="range" aria-label={`${t.name} volume`} min={0} max={100} value={Math.round(t.volume * 100)} style={{ '--fill': `${t.volume * 100}%` } as React.CSSProperties} onChange={e => track(t.id, { volume: Number(e.target.value) / 100 })} />{!busy && <Delete label="✕" what={t.name} onDelete={() => { sound.current.delete(t.id); edit(x => ({ ...x, tracks: x.tracks.filter(y => y.id !== t.id) })) }} />}</div>
+          <div className="between vol"><input type="range" aria-label={`${t.name} volume`} min={0} max={100} value={Math.round(t.volume * 100)} style={{ '--fill': `${t.volume * 100}%` } as React.CSSProperties} onChange={e => track(t.id, { volume: Number(e.target.value) / 100 })} />{!busy && <Delete label="✕" what={t.name} onDelete={() => dropTrack(t)} />}</div>
         </div>
       })}
       <div className="btns new"><button onClick={() => { projects.all().then(l => setAll(l.filter(mine))).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || (!length && !editing)} aria-pressed={editing} onClick={() => setEditing(!editing)}>Edit</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button><button disabled={busy || !length} onClick={() => void mixdown(true)}>Final mix</button>{!band && <button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button>}</div>
@@ -273,7 +310,7 @@ export function Studio({ band = false }: { band?: boolean }) {
         {url?.id === t.id && <audio src={url.src} controls autoPlay />}
         <div className="btns"><button disabled={busy} onClick={() => setUrl(url?.id === t.id ? null : { id: t.id, src: URL.createObjectURL(t.blob) })}>{url?.id === t.id ? 'Close player' : `Play ${clock(t.secs)}`}</button>
           <button onClick={async () => { if (!(await saveFile(`${t.name.replace(/[^\p{L}\d _-]+/gu, '')}.${t.blob.type.includes('mp4') ? 'm4a' : t.blob.type.includes('wav') ? 'wav' : 'webm'}`, t.blob))) say('The file was not saved.') }}>Save file</button>
-          <Delete what={t.name} onDelete={async () => { await takes.remove(t.id); if (url?.id === t.id) setUrl(null); void refresh() }} /></div>
+          <Delete what={t.name} onDelete={async () => { await takes.remove(t.id); if (url?.id === t.id) setUrl(null); void refresh(); return () => takes.put(t).then(refresh) }} /></div>
       </div>)}
       <div className={band ? 'dock transport2 listen' : 'dock transport2'}>
         {!band && <button className={state === 'record' ? 'play rec live' : 'play rec'} aria-label={state === 'record' ? 'Stop recording' : 'Record'} disabled={state === 'busy'} onClick={() => void record()}><i /></button>}
@@ -285,9 +322,9 @@ export function Studio({ band = false }: { band?: boolean }) {
       {adding && <Sheet menu title="Add Track" onClose={() => setAdding(false)}>{KINDS.map(k => <button key={k.id} className="rowmain kind" onClick={() => { const t = make(k.id, p.tracks.filter(t => t.kind === k.id).length); edit(x => ({ ...x, tracks: [...x.tracks, t] })); setArm(t.id); setAdding(false) }}><strong><Icon d={k.icon} />{k.name}</strong></button>)}</Sheet>}
       {menu && <Sheet menu title={band ? 'Band takes' : 'Projects'} onClose={() => setMenu(false)}>
         <label className="field"><span>{band ? 'Name of this take' : 'Name of this project'}</span><input value={p.name} maxLength={40} onChange={e => edit(x => ({ ...x, name: e.target.value }))} /></label>
-        {band ? <Delete label="Delete this take" what={p.name} onDelete={() => void drop()} />
+        {band ? <Delete label="Delete this take" what={p.name} onDelete={drop} />
           : <button className="big" onClick={() => { const n = { ...fresh(), name: `Project ${all.length + 1}` }; void open(n); setMenu(false) }}>New project</button>}
-        {all.filter(x => x.id !== p.id).map(x => <div className="row" key={x.id}><button className="rowmain" onClick={() => { void open(x); setMenu(false) }}><strong>{x.name}</strong><span>{x.tracks.length} {x.tracks.length === 1 ? 'track' : 'tracks'}</span></button><Delete what={x.name} onDelete={() => { void projects.remove(x.id).then(() => projects.all().then(l => setAll(l.filter(mine)))) }} /></div>)}
+        {all.filter(x => x.id !== p.id).map(x => <div className="row" key={x.id}><button className="rowmain" onClick={() => { void open(x); setMenu(false) }}><strong>{x.name}</strong><span>{x.tracks.length} {x.tracks.length === 1 ? 'track' : 'tracks'}</span></button><Delete what={x.name} onDelete={async () => { await projects.remove(x.id); await relist(); return () => projects.put(x).then(relist) }} /></div>)}
       </Sheet>}
     </section>
   )

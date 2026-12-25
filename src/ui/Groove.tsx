@@ -7,7 +7,7 @@ import { NOTE_NAMES } from '../lib/music'
 import { spell } from '../lib/harmony'
 import { newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
-import { Delete, Icon, PLAY, Pick, SaveAs, Seg, Slider, Stepper, Toggle, useFrame, useStore } from './kit'
+import { Delete, Icon, PLAY, Pick, SaveAs, Seg, Slider, Stepper, Toggle, useFrame, useStore, useUndo } from './kit'
 
 const name = (n: number) => (n === 12 ? 'Oct' : DEGREES[n])
 const ICONS: Record<Row | 'bass', string> = {
@@ -18,7 +18,7 @@ const PADS: { row: Row; name: string }[] = [{ row: 'kick', name: 'Kick' }, { row
 const fit = <T,>(a: T[], n: number): T[] => (a.length >= n ? a.slice(0, n) : [...a, ...a].slice(0, n))
 
 export function Groove() {
-  const { data, set, say } = useStore()
+  const { data, set, say } = useStore(), undoable = useUndo()
   const g = data.groove
   const [playing, setPlaying] = useState(false)
   const [rec, setRec] = useState(false)
@@ -78,7 +78,7 @@ export function Groove() {
         <label className="pick"><span>Start from a style</span><select value={style?.id ?? 'own'} onChange={e => { const st = STYLES.find(x => x.id === e.target.value); if (st) { set(d => ({ groove: { ...d.groove, bpm: st.bpm, data: st.groove } })); setFrom(0) } }}>{!style && <option value="own">My own groove</option>}{STYLES.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label></div>
       <div className="seqhead"><Slider label="Swing" unit="%" step={5} value={Math.round(g.data.amount * 100)} onChange={v => edit({ amount: v / 100, swing: v ? g.data.swing || 16 : g.data.swing })} />
         <div><small>Pattern Length</small><Seg label="Pattern Length" value={g.data.steps} options={[{ id: 16, name: '16' }, { id: 32, name: '32' }]} onChange={n => steps(n as 16 | 32)} /></div>
-        <div><small>Clear</small><button className="round" aria-label="Clear the pattern" onClick={() => { const e = emptyGroove(); edit({ ...e, steps: g.data.steps, swing: g.data.swing, amount: g.data.amount, bass: fit(e.bass, g.data.steps), drums: Object.fromEntries(ROWS.map(r => [r.id, fit(e.drums[r.id], g.data.steps)])) as G['drums'] }); say('Pattern cleared') }}>✕</button></div></div>
+        <div><small>Clear</small><button className="round" aria-label="Clear the pattern" onClick={() => { const e = emptyGroove(); void undoable('Pattern cleared', () => edit({ ...e, steps: g.data.steps, swing: g.data.swing, amount: g.data.amount, bass: fit(e.bass, g.data.steps), drums: Object.fromEntries(ROWS.map(r => [r.id, fit(e.drums[r.id], g.data.steps)])) as G['drums'] })) }}>✕</button></div></div>
       <Seg label="Part of the pattern" value={from} options={Array.from({ length: g.data.steps / 8 }, (_, i) => ({ id: i * 8, name: g.data.steps === 32 ? `${i * 8 + 1}–${i * 8 + 8}` : `Steps ${i * 8 + 1} to ${i * 8 + 8}` }))} onChange={setFrom} />
       <div className="grid">
         {ROWS.map(r => <div className={`gridrow ${r.id}`} key={r.id}><span><Icon d={ICONS[r.id]} />{r.name}</span>{cells.map(i =>

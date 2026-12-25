@@ -6,6 +6,7 @@ import { DEFAULT_METRO, METERS, SOUNDS, SUBDIVISIONS, clampBpm, type Level, type
 import type { Tuning } from './music'
 import { ROWS, STYLES, type Groove } from './styles'
 import { saveFile } from './files'
+import { LIBRARY, merge, same } from './merge'
 import type { Mark } from './drill'
 import type { Find } from './search'
 import { BANDS, DEFAULT_FX, NOTE_LENGTHS, type Fx } from './fx'
@@ -72,7 +73,7 @@ export interface AppData {
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
-const KEY = 'tunoglata.v1'
+export const KEY = 'tunoglata.v1'
 export const DEFAULTS: AppData = {
   fx: DEFAULT_FX, fxPresets: [], routineDay: { day: '', secs: {} }, tempos: {}, prog: [0, 5, 1, 4],
   routine: [{ id: 'warm', name: 'Finger Warmups', min: 5 }, { id: 'scale', name: 'Scale Drills', min: 10 }, { id: 'improv', name: 'Improvisation', min: 15 }, { id: 'song', name: 'Song Practice', min: 15 }], version: 1, a4: 440, tuningId: 'bass4', customTunings: [], metro: DEFAULT_METRO, presets: [],
@@ -197,11 +198,45 @@ export function clean(raw: any): AppData {
   }
 }
 
-export function load(): AppData {
-  try { return clean(JSON.parse(localStorage.getItem(KEY) ?? 'null')) } catch { return DEFAULTS }
+/** The last data that opened well, and data that did not open. Both are given up when the real data needs the room. */
+const LAST = `${KEY}.last`, DAMAGED = `${KEY}.damaged`
+const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
+const put = (key: string, text: string) => { try { localStorage.setItem(key, text); return true } catch { return false } }
+const drop = (key: string) => { try { localStorage.removeItem(key) } catch { /* private mode */ } }
+function parse(text: string | null): AppData | null {
+  try { const raw = JSON.parse(text ?? ''); return raw && typeof raw === 'object' && !Array.isArray(raw) ? clean(raw) : null } catch { return null }
 }
-export function save(data: AppData) {
-  try { localStorage.setItem(KEY, JSON.stringify(data)) } catch { /* private mode: runs without saving */ }
+
+/** What this tab and the storage agreed on last. Another tab may have saved since. */
+let base = DEFAULTS
+let broken: { copy: boolean; text: string } | null = null
+/** Set when the saved data could not be read: whether a good copy took its place, and the text itself. */
+export const damage = () => broken
+
+export function load(): AppData {
+  const text = read(KEY), found = parse(text)
+  if (found) { put(LAST, text!); broken = null; return (base = found) }
+  const copy = parse(read(LAST))
+  broken = text === null ? null : { copy: !!copy, text }
+  if (text !== null) put(DAMAGED, text)
+  return (base = copy ?? DEFAULTS)
+}
+
+/**
+ * Saves what changed in this tab on top of what is stored now, so two open tabs never erase each other's work.
+ * Returns the data with the other tab's songs and lists added. Sound and tempo settings stay as they are in this tab.
+ */
+export function sync(mine: AppData): { data: AppData; ok: boolean } {
+  const theirs = parse(read(KEY)), all = merge(base, mine, theirs ?? base)
+  if (!theirs || !same(all, theirs)) {
+    const text = JSON.stringify(all)
+    let ok = put(KEY, text)
+    for (const spare of [LAST, DAMAGED]) if (!ok) { drop(spare); ok = put(KEY, text) }
+    if (!ok) return { data: mine, ok }
+  }
+  const news = LIBRARY.filter(k => !same(all[k], mine[k]))
+  base = news.length ? { ...mine, ...Object.fromEntries(news.map(k => [k, all[k]])) } : mine
+  return { data: base, ok: true }
 }
 
 export function parseBackup(file: string): AppData {
