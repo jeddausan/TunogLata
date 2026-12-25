@@ -1,3 +1,4 @@
+import { needsLoop } from '../lib/background'
 import { useRef, useState } from 'react'
 import { MAX_BPM, METERS, MIN_BPM, SOUNDS, SUBDIVISIONS, TapTempo, clampBpm, type Click, type Level, type MetroConfig, type SoundId } from '../lib/rhythm'
 import { audio, playClick } from '../lib/audio'
@@ -97,6 +98,10 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
       {m.sub !== 'eighths' && m.sub !== 'sixteenths' && <p className="hint">Swing works with eighth and sixteenth notes.</p>}
       <h2>Accent sounds</h2>
       <div className="sounds" role="radiogroup" aria-label="Accent sounds">{SOUNDS.map(s => <button key={s.id} role="radio" aria-checked={m.sound === s.id} onClick={() => pickSound(s.id)}><Icon d={SOUND_ICONS[s.id]} />{s.name}</button>)}</div>
+      {needsLoop() && <>
+        <Toggle label="Keep playing in other apps" on={data.background} onChange={on => { set({ background: on }); if (ctl.playing) ctl.toggle() }} />
+        {data.background && <p className="hint">Changing a setting starts the bar again.</p>}
+      </>}
       <h2>Training</h2>
       <Toggle label="Speed trainer" on={m.trainer.on} onChange={on => change({ trainer: { ...m.trainer, on } })} />
       {m.trainer.on && <div className="inset">

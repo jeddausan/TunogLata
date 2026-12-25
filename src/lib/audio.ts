@@ -167,7 +167,7 @@ export function makeTicker(fn: () => void): () => void {
 }
 
 /** One click of the chosen sound. Accents are higher and louder; clicks inside the beat are softer. */
-export function playClick(c: AudioContext, out: AudioNode, k: Pick<Click, 'time' | 'level' | 'sub' | 'silent'>, sound: SoundId) {
+export function playClick(c: BaseAudioContext, out: AudioNode, k: Pick<Click, 'time' | 'level' | 'sub' | 'silent'>, sound: SoundId) {
   if (k.silent || k.level === 0) return
   const main = k.sub === 0, accent = main && k.level === 2
   const peak = main ? (accent ? 1 : 0.65) : 0.25

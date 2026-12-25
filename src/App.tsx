@@ -4,6 +4,7 @@ import { applyAccent } from './lib/accent'
 import { setInput } from './lib/input'
 import { BandChip, BandProvider } from './ui/Band'
 import type { MetroConfig } from './lib/rhythm'
+import { needsLoop, startLoop } from './lib/background'
 import { release, startMetronome, takeOver, type Metronome as Engine } from './lib/audio'
 import { dayKey } from './lib/practice'
 import { useWakeLock } from './lib/wake'
@@ -73,7 +74,10 @@ export function App() {
   const begin = () => {
     takeOver(stop)
     from.current = leader.current ? 0 : ref.current.metro.bpm
-    engine.current = startMetronome(
+    // A band's click has to be lined up with the others, so followers always use the live one.
+    const loop = ref.current.background && needsLoop() && !leader.current && !following.current
+    const start = loop ? (get: () => MetroConfig, set: (n: number) => void) => startLoop(get, set, () => { stop(); release(stop) }) : startMetronome
+    engine.current = start(
       () => { const own = ref.current.metro, l = leader.current; return l ? { ...l, volume: own.volume, sound: own.sound, trainer: own.trainer.on ? { ...l.trainer, on: false } : l.trainer } : own },
       bpm => { if (!leader.current) set(d => ({ metro: { ...d.metro, bpm } })) })
     setTicking(true)
