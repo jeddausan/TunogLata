@@ -43,11 +43,10 @@ describe('hearing a bass line', () => {
     expect(got.map(n => n.midi)).toEqual(want.map(n => n.m))
     got.forEach((g, i) => expect(Math.abs(g.start - want[i].t), `note ${i}`).toBeLessThan(0.03))
   })
-  it('hears every exercise at its starting tempo', () => {
-    for (const e of EXERCISES) {
-      const want = line(e.notes.map(n => (n ? 28 + n[0] * 5 + n[1] : null)), 30 / e.bpm)
-      expect(findNotes(play(want, { hat: 60 / e.bpm }), R).map(n => n.midi), e.id).toEqual(want.map(n => n.m))
-    }
+  // One test each: together they take seconds, close to the time limit on a slow computer.
+  for (const e of EXERCISES) it(`hears the exercise ${e.name} at its starting tempo`, () => {
+    const want = line(e.notes.map(n => (n ? 28 + n[0] * 5 + n[1] : null)), 30 / e.bpm)
+    expect(findNotes(play(want, { hat: 60 / e.bpm }), R).map(n => n.midi)).toEqual(want.map(n => n.m))
   })
   it('silence, noise and clicks alone give no notes', () => {
     expect(findNotes(new Float32Array(R), R)).toEqual([])
