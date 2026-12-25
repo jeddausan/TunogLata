@@ -16,6 +16,8 @@
   --bg: #0c101b; --deep: #0f1524; --nav-bg: #101729; --card: #182033; --panel: #182033; --raise: #242e45; --live: #2a3753; --chosen: #303c58;
   --edge: #222b40; --hair: #2b3650; --line: #36425e; --slate: #66728f; --wire: #8d95b8; --chosen-line: #8d95b8;
   --ink: #f5f6fb; --dim: #9aa5bf; --part: #9aa5bf; --on-live: #f8fafc; --knob: #f8fafc; --tone: #cfd6e8; --on-tone: #0c0c11;
+  /* Cards let the background through a little; the strings behind them are faint enough to read over. */
+  --glass: color-mix(in srgb, var(--card) 76%, transparent); --string: color-mix(in srgb, var(--wire) 30%, transparent);
   /* The one accent: what acts, plays or is switched on. Settings can change it. */
   --main: #ff7a4f; --dark: #14080a; --chord: #ffb097; --tint: #ff7a4f59;
   /* The Sequencer's six parts, the one place with its own colors (Jed's choice), so rows and pads are told apart at a glance. */
@@ -787,3 +789,18 @@ fieldset.editor { border: 0; margin: 0; min-width: 0; }
   .page.pairs > .row { grid-column: auto; margin-top: 0; }
   .pairs > .seg { margin-bottom: 16px; }
 }
+
+/* The background: four bass strings, the lowest thickest and at the bottom as in tab, swaying slowly behind every screen. */
+.backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
+.backdrop svg { position: absolute; left: 50%; width: max(160%, 1200px); height: 120px; translate: -50% -50%; fill: none; stroke: var(--string); stroke-width: 1px; will-change: transform; animation: sway 10s ease-in-out infinite alternate; }
+.backdrop path { vector-effect: non-scaling-stroke; }
+.backdrop svg:nth-child(1) { top: 20%; }
+.backdrop svg:nth-child(2) { top: 42%; stroke-width: 1.5px; animation: sway 13s ease-in-out infinite alternate-reverse; }
+.backdrop svg:nth-child(3) { top: 64%; stroke-width: 2.5px; animation: sway 12s ease-in-out infinite alternate; }
+.backdrop svg:nth-child(4) { top: 86%; stroke-width: 3.5px; animation: sway 16s ease-in-out infinite alternate-reverse; }
+@keyframes sway { from { transform: translate(-12%, -16px); } to { transform: translate(12%, 16px); } }
+
+:is(.block, .card, .track-card, .settings, .inset, .take, .grid, .filepick, .found, .ask, .rowmain, .pinbtn, .toollist button) { background: var(--glass); }
+.found.key { background: var(--glass); }
+/* Solid where other things pass underneath. */
+.dock .card { background: var(--card); }
