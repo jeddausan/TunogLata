@@ -74,3 +74,23 @@ export const SOUNDS = {
   'Electric guitar': { bass: 0, mid: 3, treble: 1, lowcut: true, comp: 30, reverb: 15, echo: 15 },
   Drums: { bass: 3, mid: -2, treble: 2, lowcut: false, comp: 35, reverb: 10, echo: 0 },
 }
+
+/** How loud a track is while it plays: the average of its louder tenths of a second, leaving out the gaps. */
+export function presence(x: Float32Array, rate: number): number {
+  const size = Math.max(1, Math.round(rate / 10)), parts: number[] = []
+  for (let i = 0; i < x.length; i += size) { let sum = 0, n = 0; for (let k = i; k < Math.min(x.length, i + size); k++) { sum += x[k] * x[k]; n++ } parts.push(Math.sqrt(sum / n)) }
+  const top = parts.reduce((m, v) => Math.max(m, v), 0), played = parts.filter(v => v > Math.max(0.003, top * 0.1))
+  return played.length ? played.reduce((a, b) => a + b, 0) / played.length : 0
+}
+/** Track volumes that make every track about as loud as the others. A silent track is left alone. */
+export function evened(levels: number[]): number[] {
+  const heard = levels.filter(l => l > 0), quietest = Math.min(...heard)
+  return levels.map(l => (l > 0 ? Math.max(0.1, 0.8 * quietest / l) : 0.8))
+}
+/** Makes a whole mix louder, rounding off the peaks so that nothing clips. */
+export function loudMix(chans: Float32Array[], rate: number): Float32Array[] {
+  const now = Math.max(...chans.map(x => presence(x, rate)))
+  if (!now) return chans
+  const g = Math.min(16, 0.16 / now), knee = 0.7, room = 0.19
+  return chans.map(x => x.map(v => { const a = Math.abs(v * g); return Math.sign(v) * (a <= knee ? a : knee + room * Math.tanh((a - knee) / room)) }))
+}

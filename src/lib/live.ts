@@ -70,7 +70,7 @@ async function open(strip: Strip, level: number): Promise<void> {
     set: (s, l) => {
       const to = (a: AudioParam, v: number) => a.setTargetAtTime(v, c.currentTime, 0.02)
       to(pad.gain, s.pad ? 0.05 : 1); to(cut.frequency, s.lowcut ? 80 : 10); to(gain.gain, 10 ** (s.gain / 20))
-      to(low.gain, s.low); to(mid.gain, s.mid); to(high.gain, s.high); to(pan.pan, s.pan / 100); to(vol.gain, 1.5 * l / 100)
+      to(low.gain, s.low); to(mid.gain, s.mid); to(high.gain, s.high); to(pan.pan, s.pan / 100); to(vol.gain, s.mute || s.held ? 0 : 1.5 * l / 100)
     },
     peak: () => loudest(meter, buf),
     close: () => { clearInterval(watch); vol.disconnect(); mic.close() },

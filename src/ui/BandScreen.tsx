@@ -1,15 +1,16 @@
 /** The Band tool: connecting, recording and a mixer with one channel strip for each member. */
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FX_PRESETS, meters, type Fx } from '../lib/fx'
 import { micProblem } from '../lib/audio'
 import { isLive, livePeak, onLive, startLive, stopLive, meterProblem } from '../lib/live'
 import { canPickOutput } from '../lib/input'
 import type { Channel, Devices } from '../lib/band'
-import type { Strip as StripSettings } from '../lib/strip'
+import { autoGain, type Strip as StripSettings } from '../lib/strip'
+import { newId, type Mix } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
 import { useBand, type Change, useInputMeter } from './Band'
 import { Equalizer } from './Effects'
-import { Knob, Pick, Slider, Toggle, useFrame, useHeadphones, useStore } from './kit'
+import { Knob, Pick, Slider, Toggle, useFrame, useHeadphones, useStore, Delete, Sheet } from './kit'
 
 interface Member extends Channel, Devices { id: string; name: string; fx: Fx; level: number; locked: string; you: boolean }
 
@@ -38,6 +39,15 @@ export function BandScreen() {
     const { level, ...rest } = c
     set({ ...rest, ...(level === undefined ? {} : { monitor: level }) })
   }
+  /** Solo silences every other strip that can be changed, until it is switched off. */
+  const solo = (m: Member) => {
+    const next = all.map(x => ({ x, on: x.id === m.id ? !x.strip.solo : x.strip.solo }))
+    const any = next.some(n => n.on && !n.x.locked)
+    for (const { x, on } of next) if (!x.locked && (on !== x.strip.solo || (any && !on) !== x.strip.held)) change(x, { strip: { ...x.strip, solo: on, held: any && !on } })
+  }
+  // If the soloed member leaves, the others come back. A member's own screen leaves this to the leader.
+  const stuck = band.role !== 'follow' && !all.some(m => m.strip.solo && !m.locked) && all.some(m => m.strip.held && !m.locked)
+  useEffect(() => { if (stuck) for (const m of all) if (m.strip.held && !m.locked) change(m, { strip: { ...m.strip, held: false } }) }, [stuck])
   const sound = (m: Member, c: Partial<Fx>) => change(m, { fx: { ...m.fx, on: true, preset: 'Custom', ...c } })
   const phones = useHeadphones()
   const start = async () => { try { await startLive(data.strip, data.monitor) } catch (e) { say(micProblem(e)) } }
@@ -54,9 +64,11 @@ export function BandScreen() {
       {hearing && <p className="hint">Use wired headphones, or it will squeal.</p>}
       {deaf && !hearing && <p className="hint" role="status">{deaf}</p>}
       <div className="mixer" role="group" aria-label="Mixer">
-        {all.map(m => <Channel key={m.id} m={m} picked={one.id === m.id} onPick={() => setPicked(m.id)} change={c => change(m, c)} sound={c => sound(m, c)} />)}
+        {all.map(m => <Channel key={m.id} m={m} picked={one.id === m.id} onPick={() => setPicked(m.id)} change={c => change(m, c)} sound={c => sound(m, c)} solo={all.length > 1 ? () => solo(m) : undefined} />)}
         <Main />
       </div>
+      <AutoLevel members={all} change={change} />
+      <Mixes members={all} change={change} />
       </div>
 
       <div className="col">
@@ -90,7 +102,7 @@ export function BandScreen() {
   )
 }
 
-function Channel({ m, picked, onPick, change, sound }: { m: Member; picked: boolean; onPick: () => void; change: (c: Change) => void; sound: (c: Partial<Fx>) => void }) {
+function Channel({ m, picked, onPick, change, sound, solo }: { m: Member; picked: boolean; onPick: () => void; change: (c: Change) => void; sound: (c: Partial<Fx>) => void; solo?: () => void }) {
   const band = useBand()
   const strip = (c: Partial<StripSettings>) => change({ strip: { ...m.strip, ...c } })
   const dial = (tone: string, label: string, value: number, min: number, max: number, step: number, text: string, to: (v: number) => void) =>
@@ -105,6 +117,8 @@ function Channel({ m, picked, onPick, change, sound }: { m: Member; picked: bool
       {device('Input', m.input, m.inputs, input => change({ input }))}
       {m.outputs ? device('Output', m.output, m.outputs, output => change({ output })) : <p className="mini">Output<span>Set on device</span></p>}
       <fieldset disabled={!!m.locked}>
+        <button className={solo ? undefined : 'wide'} aria-pressed={m.strip.mute || m.strip.held} onClick={() => strip(m.strip.mute || m.strip.held ? { mute: false, held: false } : { mute: true })}>Mute</button>
+        {solo && <button aria-pressed={m.strip.solo} onClick={solo}>Solo</button>}
         <button aria-pressed={m.strip.pad} onClick={() => strip({ pad: !m.strip.pad })}>Pad</button>
         <button aria-pressed={m.strip.lowcut} onClick={() => strip({ lowcut: !m.strip.lowcut })}>Low cut</button>
         {dial('red', 'Gain', m.strip.gain, -12, 24, 1, signed(m.strip.gain), gain => strip({ gain }))}
@@ -143,6 +157,72 @@ function Meter({ name, read }: { name: string; read: () => number }) {
     <div className="meter" ref={box} role="img" aria-label={`${name}, peak meter`}>
       <span><i /><b /></span>
       <small ref={label} />
+    </div>
+  )
+}
+
+/** Listens for a few seconds, then suggests a gain for each strip. Nothing changes until Apply. */
+function AutoLevel({ members, change }: { members: Member[]; change: (m: Member, c: Change) => void }) {
+  const band = useBand()
+  const [left, setLeft] = useState(0)
+  const [found, setFound] = useState<{ id: string; name: string; to: number | 'hot' | 'quiet' | 'locked'; from: number }[] | null>(null)
+  const now = useRef({ members, peaks: band.peaks, players: band.players }); now.current = { members, peaks: band.peaks, players: band.players }
+  const top = useRef<Record<string, number>>({})
+  useEffect(() => {
+    if (!left) return
+    const read = setInterval(() => { for (const m of now.current.members) top.current[m.id] = Math.max(top.current[m.id] ?? -100, m.you ? livePeak() : now.current.peaks[m.id] ?? -100) }, 50)
+    const next = setTimeout(() => {
+      if (left === 1) setFound(now.current.members.map(m => ({ id: m.id, name: m.name, from: m.strip.gain,
+        to: m.locked ? 'locked' as const : autoGain(top.current[m.id] ?? -100, m.strip, m.you ? isLive() : !!now.current.players[m.id]?.live) })))
+      setLeft(left - 1)
+    }, 1000)
+    return () => { clearInterval(read); clearTimeout(next) }
+  }, [left])
+  const apply = () => {
+    for (const f of found!) { const m = now.current.members.find(m => m.id === f.id); if (m && typeof f.to === 'number') change(m, { strip: { ...m.strip, gain: f.to } }) }
+    setFound(null)
+  }
+  const why = { hot: 'Too loud going in. Turn it down on the phone, interface or instrument.', quiet: 'No sound heard. Check the input, and that they let the leader record them.', locked: 'Hasn’t allowed changes.' }
+  return <>
+    <button disabled={left > 0 || band.recording} onClick={() => { top.current = {}; setLeft(8) }}>{left ? `Play now, ${left}` : 'Auto level'}</button>
+    {found && <Sheet title="Suggested gain" onClose={() => setFound(null)}>
+      {found.map(f => <p key={f.id}><b>{f.name}</b>: {typeof f.to === 'number' ? (f.to === f.from ? `keep ${signed(f.to)}` : `${signed(f.from)} to ${signed(f.to)}`) : why[f.to]}</p>)}
+      <p className="hint">Gain changes what each player hears. Recordings are saved without it.</p>
+      <div className="btns"><button disabled={!found.some(f => typeof f.to === 'number' && f.to !== f.from)} onClick={apply}>Apply</button><button className="quiet" onClick={() => setFound(null)}>Close</button></div>
+    </Sheet>}
+  </>
+}
+
+/** Whole mixer setups, saved under a name and brought back with one tap. */
+function Mixes({ members, change }: { members: Member[]; change: (m: Member, c: Change) => void }) {
+  const { data, set, say } = useStore()
+  const [name, setName] = useState('')
+  const save = () => {
+    const title = name.trim()
+    if (!title) return
+    const channels = members.filter(m => !m.locked).map(m => ({ who: m.you ? '' : m.name, strip: { ...m.strip, solo: false, held: false }, fx: m.fx, level: m.level }))
+    const old = data.mixes.find(x => x.name.toLowerCase() === title.toLowerCase())
+    if (!old && data.mixes.length >= 20) return say('You have 20 saved mixes. Delete one first.')
+    const mix = { id: old?.id ?? newId(), name: title, main: data.master, channels }
+    set({ mixes: old ? data.mixes.map(x => (x.id === old.id ? mix : x)) : [...data.mixes, mix] }); setName(''); say('Mix saved')
+  }
+  const use = (mix: Mix) => {
+    const missed: string[] = []
+    for (const c of mix.channels) {
+      const m = members.find(m => (c.who ? !m.you && m.name.toLowerCase() === c.who.toLowerCase() : m.you))
+      if (!m || m.locked) { if (c.who) missed.push(c.who); continue }
+      change(m, { strip: c.strip, fx: c.fx, level: c.level })
+    }
+    set({ master: mix.main }); say(missed.length ? `Applied. Not changed: ${missed.join(', ')}` : 'Mix applied')
+  }
+  return (
+    <div className="block">
+      <h2>Saved mixes</h2>
+      <form className="searchbar" onSubmit={e => { e.preventDefault(); save() }}>
+        <input aria-label="Name for this mix" placeholder="Name this mix" maxLength={40} value={name} onChange={e => setName(e.target.value)} />
+        <button className="alt" disabled={!name.trim()}>Save</button>
+      </form>
+      {data.mixes.map(x => <div className="between" key={x.id}><button onClick={() => use(x)}>{x.name}</button><Delete what={x.name} onDelete={() => set({ mixes: data.mixes.filter(y => y.id !== x.id) })} /></div>)}
     </div>
   )
 }
