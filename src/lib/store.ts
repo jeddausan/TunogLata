@@ -46,6 +46,8 @@ export interface AppData {
   /** This device's mixer channel, and the main volume in percent. */
   strip: Strip
   mixes: Mix[]
+  /** Keep the metronome clicking while another app is in front. */
+  background: boolean
   master: number
   /** Tools pinned to the top of Home. */
   pins: string[]
@@ -74,7 +76,7 @@ const KEY = 'tunoglata.v1'
 export const DEFAULTS: AppData = {
   fx: DEFAULT_FX, fxPresets: [], routineDay: { day: '', secs: {} }, tempos: {}, prog: [0, 5, 1, 4],
   routine: [{ id: 'warm', name: 'Finger Warmups', min: 5 }, { id: 'scale', name: 'Scale Drills', min: 10 }, { id: 'improv', name: 'Improvisation', min: 15 }, { id: 'song', name: 'Song Practice', min: 15 }], version: 1, a4: 440, tuningId: 'bass4', customTunings: [], metro: DEFAULT_METRO, presets: [],
-  lefty: false, micGain: 1, accent: null, player: '', monitor: 100, input: '', output: '', strip: FLAT, mixes: [], master: 100, pins: [], fret: { root: 4, shape: 'minpent' },
+  lefty: false, micGain: 1, accent: null, player: '', monitor: 100, input: '', output: '', strip: FLAT, mixes: [], background: true, master: 100, pins: [], fret: { root: 4, shape: 'minpent' },
   groove: { bpm: STYLES[2].bpm, root: 4, data: STYLES[2].groove }, grooves: [],
   backing: { text: '| Am | F | C | G |', style: 'pop', bpm: 100, bass: false, drums: true, keys: true }, backings: [],
   songs: [], setlists: [], finds: [], drills: {}, train: { count: 'off', from: 60, step: 5, to: 100 }, goal: 20, log: {}, best: {}, delay: null,
@@ -154,6 +156,7 @@ export function clean(raw: any): AppData {
     input: typeof raw.input === 'string' ? raw.input.slice(0, 200) : '',
     output: typeof raw.output === 'string' ? raw.output.slice(0, 200) : '',
     strip: cleanStrip(raw.strip),
+    background: raw.background !== false,
     mixes: list(raw.mixes).slice(0, 20).map((m, i) => ({
       id: text(m.id, `mix-${i}`), name: text(m.name, 'Mix'), main: num(m.main, 0, 100, 100),
       channels: list(m.channels).slice(0, 12).map(c => ({ who: typeof c.who === 'string' ? c.who.slice(0, 30) : '', strip: cleanStrip(c.strip), fx: cleanFx(c.fx), level: num(c.level, 0, 200, 100) })),

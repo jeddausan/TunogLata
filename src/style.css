@@ -522,7 +522,7 @@ input[type=range]:not(.fader)::-moz-range-thumb { background: var(--knob); box-s
 
 /* The background: navy, a touch lighter at the top. It stays put while the page scrolls. */
 body { background: none; }
-body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, #0d152c, var(--bg)); }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(120% 70% at 30% 0%, #223564, transparent 72%), linear-gradient(160deg, #15213f 0%, #0c1329 48%, #060915 100%); }
 .top { background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 /* The fade behind the bottom buttons runs the whole width, so it has no side edges on wider screens. */
 .dock { background: none; }
@@ -580,3 +580,5 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 .lane span { padding-left: 8px; }
 /* A strip used alone has no Solo, so Mute takes the row. */
 .strip fieldset .wide { grid-column: 1 / -1; }
+/* The bars let the background's shading show through, so the screen reads as one surface. */
+nav { background: color-mix(in srgb, var(--card) 96%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
