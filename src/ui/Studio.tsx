@@ -44,7 +44,7 @@ interface Run { until?: number; tones: Map<string, ReturnType<typeof shape>>; t0
 
 /** The recorder. With `band`, it plays back and mixes the band's takes, and records only to redo a part. */
 export function Studio({ band = false }: { band?: boolean }) {
-  const { data, set, say } = useStore()
+  const { data, set, say, go } = useStore()
   const [p, setP] = useState<Project | null>(null)
   const [none, setNone] = useState(false)
   const mine = (x: Project) => isBandTake(x) === band
@@ -297,7 +297,7 @@ export function Studio({ band = false }: { band?: boolean }) {
     if (l[0]) void open(l[0]); else { setP(null); setNone(true) }
     return async () => { await projects.put(gone); await relist(); if (alive.current) void open(gone) }
   }
-  if (!p) return <section className="page wide">{none ? <p className="hint">No band recordings yet. In Mixer, start a band and tap Record everyone.</p> : <p className="hint">Opening your project…</p>}</section>
+  if (!p) return <section className="page wide">{none ? <div className="block"><h2>No band recordings yet</h2><p className="hint">Start a band in the Mixer, then tap Record everyone. Each member gets a track here.</p><div className="btns"><button onClick={() => go('band/mix')}>Open the Mixer</button></div></div> : <p className="hint">Opening your project…</p>}</section>
   const busy = state === 'record' || state === 'busy', part = run.current?.punch
   const status = state === 'busy' ? 'Opening the microphone…' : state !== 'record' || !part ? '' : pos < part.from ? `Get ready. Recording starts in ${Math.ceil(part.from - pos)}.` : 'Recording now. It stops by itself.'
   return (

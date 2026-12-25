@@ -61,7 +61,7 @@ export function Songbook() {
   const title = (id: string) => data.songs.find(s => s.id === id)?.title ?? 'Deleted song'
 
   return (
-    <section className="page">
+    <section className={tab === 'songs' || !list ? 'page pairs' : 'page'}>
       <Seg label="Songbook" value={tab} options={[{ id: 'songs', name: 'Songs' }, { id: 'sets', name: 'Setlists' }]} onChange={setTab} />
       {tab === 'songs' && <>
         {data.songs.length > 4 && <input type="search" aria-label="Search songs" placeholder="Search songs" value={q} onChange={e => setQ(e.target.value)} />}
@@ -70,7 +70,7 @@ export function Songbook() {
         <button className="big new" onClick={() => setEdit({ id: newId(), title: '', artist: '', bpm: 0, body: '', shift: 0, key: '' })}>Add a song</button>
       </>}
       {tab === 'sets' && !list && <>
-        {data.setlists.length === 0 && <p className="hint">Make a setlist for a gig, add songs in order, then swipe through them on stage.</p>}
+        {data.setlists.length === 0 && <p className="hint">Make a setlist for a gig, add songs in order, then go through them on stage with Next.</p>}
         {data.setlists.map((s, i) => <div className={i ? 'row' : 'row new'} key={s.id}><button className="rowmain" onClick={() => setOpenSet(s.id)}><strong>{s.name}</strong><span>{s.songs.length} {s.songs.length === 1 ? 'song' : 'songs'}</span></button><Delete what={s.name} onDelete={() => set(d => ({ setlists: d.setlists.filter(x => x.id !== s.id) }))} /></div>)}
         <SaveAs label="New setlist name" onSave={name => { const id = newId(); set(d => ({ setlists: [...d.setlists, { id, name, songs: [] }] })); setOpenSet(id) }} />
       </>}
