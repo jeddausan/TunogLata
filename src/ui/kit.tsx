@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { AppData } from '../lib/store'
 import { closes, follow, settle, speed, type Point } from '../lib/drag'
+import { glide, lists, slideFrom } from '../lib/glide'
 import { merge } from '../lib/merge'
 
 export interface Store { data: AppData; set: (change: Partial<AppData> | ((d: AppData) => Partial<AppData>)) => void; /** The newest data, also right after a `set`. */ peek: () => AppData; say: (msg: string, undo?: () => void) => void; go: (page: string, open?: string) => void; /** Something the last `go` asked the screen to open. */ open: string }
@@ -13,8 +14,18 @@ const onWide = (f: () => void) => { wide.addEventListener('change', f); return (
 export const useWide = () => useSyncExternalStore(onWide, () => wide.matches)
 
 export function Seg<T extends string | number>({ label, options, value, start, onChange }: { label: string; start?: boolean; options: { id: T; name: string; icon?: ReactNode }[]; value: T; onChange: (v: T) => void }) {
+  // The highlight slides from the option it leaves.
+  const box = useRef<HTMLDivElement>(null), was = useRef(value)
+  useLayoutEffect(() => {
+    const spot = (v: T) => { const b = box.current!.children[options.findIndex(o => o.id === v)] as HTMLElement | undefined; return b && { b, x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth } }
+    const a = spot(was.current), z = spot(value)
+    was.current = value
+    if (!a || !z || a.b === z.b) return
+    const s = slideFrom(a, z)
+    z.b.style.setProperty('--dx', `${s.x}px`); z.b.style.setProperty('--dy', `${s.y}px`); z.b.style.setProperty('--dk', String(s.k))
+  }, [value])
   return (
-    <div className={start ? 'seg new' : 'seg'} role="radiogroup" aria-label={label}>
+    <div ref={box} className={start ? 'seg new' : 'seg'} role="radiogroup" aria-label={label}>
       {options.map(o => <button key={o.id} role="radio" aria-checked={o.id === value} aria-label={o.icon ? o.name : undefined} onClick={() => onChange(o.id)}>{o.icon ?? o.name}</button>)}
     </div>
   )
@@ -153,12 +164,13 @@ type Back = void | (() => unknown)
 /** Runs a change and offers to take it back. `change` may return how to put back what is kept outside the store. */
 export function useUndo() {
   const { peek, set, say } = useStore()
-  return async (text: string, change: () => Back | Promise<Back>) => {
-    const before = peek()
+  return async (text: string, change: () => Back | Promise<Back>, near?: Element) => {
+    const before = peek(), around = lists(near)
     let back: Back
+    glide(around)
     try { back = await change() } catch { return say('That didn’t work. Close KLÉVO, open it and try again.') }
     const after = peek()
-    say(text, () => { if (after !== before) set(now => merge(after, before, now)); Promise.resolve(back?.()).catch(() => say('It could not be put back. This device may be out of space.')) })
+    say(text, () => { glide([...new Set([...around, ...lists()])]); if (after !== before) set(now => merge(after, before, now)); Promise.resolve(back?.()).catch(() => say('It could not be put back. This device may be out of space.')) })
   }
 }
 
@@ -167,11 +179,11 @@ export function Delete({ what, label = 'Delete', onDelete }: { what: string; lab
   const [sure, setSure] = useState(0)
   const undoable = useUndo(), leave = useContext(SheetContext)
   useEffect(() => { if (sure) { const t = setTimeout(() => setSure(0), 3000); return () => clearTimeout(t) } }, [sure])
-  const tap = () => {
+  const tap = (e: React.MouseEvent) => {
     if (!sure) return setSure(Date.now())
     if (Date.now() - sure < 500) return // a double tap is not a yes
     setSure(0)
-    void undoable(`${label === 'Remove' ? 'Removed' : 'Deleted'} ${what}`, onDelete)
+    void undoable(`${label === 'Remove' ? 'Removed' : 'Deleted'} ${what}`, onDelete, e.currentTarget)
     leave?.() // the message with Undo is behind the open window
   }
   return <button className={sure ? 'danger' : 'quiet'} aria-label={sure ? `Yes, delete ${what}` : `${label} ${what}`} onClick={tap}>{sure ? 'Tap again to confirm' : label}</button>

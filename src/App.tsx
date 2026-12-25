@@ -99,9 +99,10 @@ export function App() {
     return () => removeEventListener('popstate', back)
   }, [show])
   const [settings, setSettings] = useState(false)
-  const [msg, setMsg] = useState<{ text: string; undo?: () => void } | null>(null)
+  const [msg, setMsg] = useState<{ text: string; undo?: () => void; gone?: boolean } | null>(null)
   const say = useCallback<Store['say']>((text, undo) => setMsg({ text, undo }), [])
-  useEffect(() => { if (msg) { const t = setTimeout(() => setMsg(null), msg.undo ? 7000 : 2800); return () => clearTimeout(t) } }, [msg])
+  // It fades out before it is taken away.
+  useEffect(() => { if (msg) { const t = setTimeout(() => setMsg(msg.gone ? null : { ...msg, gone: true }), msg.gone ? 200 : msg.undo ? 7000 : 2800); return () => clearTimeout(t) } }, [msg])
 
   // The metronome lives here so it keeps time while you look at other tools.
   const engine = useRef<Engine | null>(null)
@@ -232,7 +233,7 @@ export function App() {
       </main>
       <nav aria-label="Tools">{NAV.filter(n => !n.hidden).map(n => <button key={n.id} className={ON_HOME.includes(n.id) ? 'extra' : n.id === 'home' && (here.hidden || ON_HOME.includes(page)) ? 'standin' : undefined} aria-current={n.id === page ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}<button className="extra last" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg><span>Settings</span></button></nav>
       {settings && <Settings onClose={() => setSettings(false)} install={install ? () => { void install.prompt(); setInstall(null) } : null} />}
-      {msg && <div className={msg.undo ? 'toast undo' : 'toast'} role="status"><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null) }}>Undo</button>}</div>}
+      {msg && <div className={'toast' + (msg.undo ? ' undo' : '') + (msg.gone ? ' gone' : '')} role="status"><span>{msg.text}</span>{msg.undo && <button disabled={msg.gone} onClick={() => { setMsg({ ...msg, gone: true }); msg.undo!() }}>Undo</button>}</div>}
     </BandProvider>
     </StoreContext.Provider>
   )
