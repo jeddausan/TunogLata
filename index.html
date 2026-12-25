@@ -58,6 +58,7 @@ html { background: #0c101b; }
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { s.dataset.t = performance.now(); s.classList.add("go") }, navigator.standalone ? 450 : 0))) };
 const ready = Promise.all([p.decode ? p.decode().catch(() => {}) : 0, new Promise(r => document.readyState === "complete" ? r() : addEventListener("load", r, { once: true }))]); ready.then(go); setTimeout(go, 3000) })()</script>
 <div id="root"></div>
+<noscript><style>#splash { display: none; } body { color: #f5f6fb; }</style><p>KLÉVO needs JavaScript to run. Song keys and tempos come from <a href="https://getsongbpm.com">GetSongBPM</a>.</p></noscript>
 <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

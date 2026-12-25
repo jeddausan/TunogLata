@@ -28,6 +28,8 @@ jobs:
         env:
           # Optional. Lets the app search YouTube; without it people paste links instead.
           VITE_YOUTUBE_KEY: ${{ vars.YOUTUBE_KEY }}
+          # Optional. Shows the key, tempo and likely chords of songs people search for.
+          VITE_GETSONG_KEY: ${{ vars.GETSONG_KEY }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
