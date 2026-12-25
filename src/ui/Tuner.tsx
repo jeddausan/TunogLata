@@ -4,6 +4,7 @@ import { Smoother, detectPitch } from '../lib/pitch'
 import { audioMode, micProblem, openMic, release, startTone, takeOver, type Mic } from '../lib/audio'
 import { useWakeLock } from '../lib/wake'
 import { newId } from '../lib/store'
+import { same } from '../lib/merge'
 import { Delete, Seg, Sheet, Slider, Stepper, Toggle, useFrame, useStore } from './kit'
 import { Wave } from './Wave'
 
@@ -154,7 +155,7 @@ function Editor({ tuning, exists, onSave, onDelete, onClose }: { tuning: Tuning;
   const [notes, setNotes] = useState(tuning.notes)
   const move = (i: number, by: number) => setNotes(notes.map((n, k) => (k === i ? Math.min(83, Math.max(19, n + by)) : n)))
   return (
-    <Sheet title={exists ? 'Edit tuning' : 'New tuning'} onClose={onClose}>
+    <Sheet title={exists ? 'Edit tuning' : 'New tuning'} dirty={name !== tuning.name || !same(notes, tuning.notes)} onClose={onClose}>
       <label className="field"><span>Name</span><input value={name} maxLength={40} placeholder="Drop C" onChange={e => setName(e.target.value)} /></label>
       <p className="hint">Lowest string first.</p>
       {notes.map((n, i) => (

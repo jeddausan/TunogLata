@@ -29,6 +29,19 @@ export const files = <T extends { id: string; date: number }>(store: 'takes' | '
   },
   remove: (id: string) => run<void>(store, 'readwrite', s => s.delete(id)),
 })
+/** Projects, over a connection that is already open: a page that is closing has no time to open one. */
+export async function readyProjects() {
+  const db = await open()
+  db.onversionchange = () => db.close()
+  return {
+    put: (x: Project) => new Promise<void>((ok, no) => {
+      const tx = db.transaction('projects', 'readwrite')
+      tx.oncomplete = () => ok(); tx.onerror = tx.onabort = () => no(tx.error)
+      tx.objectStore('projects').put(x); tx.commit?.()
+    }),
+    close: () => db.close(), // waits for a save that has begun
+  }
+}
 export const takes = files<Take>('takes')
 export const tracks = files<Track>('tracks')
 export const projects = files<Project>('projects')

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { T, keyName, rankKeys, type Key } from '../lib/harmony'
 import { isChordLine, isTabLine, parseChord, transposeSheet } from '../lib/theory'
 import { newId, type Song } from '../lib/store'
+import { same } from '../lib/merge'
 import { useWakeLock } from '../lib/wake'
 import { Delete, Icon, PLAY, SaveAs, Seg, Sheet, Slider, Stepper, clock, useStore } from './kit'
 
@@ -94,7 +95,7 @@ function SongEditor({ song, exists, onSave, onDelete, onClose }: { song: Song; e
   const [s, setS] = useState(song)
   const up = (c: Partial<Song>) => setS({ ...s, ...c })
   return (
-    <Sheet title={exists ? 'Edit song' : 'Add a song'} onClose={onClose}>
+    <Sheet title={exists ? 'Edit song' : 'Add a song'} dirty={!same(s, song)} onClose={onClose}>
       <label className="field"><span>Title</span><input value={s.title} maxLength={80} onChange={e => up({ title: e.target.value })} /></label>
       <label className="field"><span>Artist</span><input value={s.artist} maxLength={80} onChange={e => up({ artist: e.target.value })} /></label>
       <label className="field"><span>Key (optional, worked out from the chords if empty)</span><input value={s.key} maxLength={20} placeholder="A minor" onChange={e => up({ key: e.target.value })} /></label>

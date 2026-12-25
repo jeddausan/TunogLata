@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { load, save, type AppData } from './lib/store'
+import { KEY, damage, load, saveBackup, sync, type AppData } from './lib/store'
+import { saveFile } from './lib/files'
 import { applyAccent } from './lib/accent'
 import { setInput } from './lib/input'
 import { BandChip, BandProvider } from './ui/Band'
@@ -48,17 +49,31 @@ export function App() {
   const [data, setData] = useState<AppData>(load)
   const ref = useRef(data)
   const set = useCallback<Store['set']>(c => { ref.current = { ...ref.current, ...(typeof c === 'function' ? c(ref.current) : c) }; setData(ref.current) }, [])
-  useEffect(() => { const t = setTimeout(() => save(data), 200); return () => clearTimeout(t) }, [data])
-  useEffect(() => { const now = () => save(ref.current); addEventListener('pagehide', now); return () => removeEventListener('pagehide', now) }, [])
+  const peek = useCallback(() => ref.current, [])
+  // Saves a moment after each change. Songs and lists saved in another tab come in at the same time.
+  const [kept, setKept] = useState(true)
+  const save = useCallback(() => {
+    const r = sync(ref.current)
+    setKept(r.ok)
+    if (r.data !== ref.current) { ref.current = r.data; setData(r.data) }
+  }, [])
+  useEffect(() => { const t = setTimeout(save, 200); return () => clearTimeout(t) }, [data, save])
+  useEffect(() => {
+    const other = (e: StorageEvent) => { if (e.key === KEY) save() }, back = () => { if (!document.hidden) save() }
+    addEventListener('pagehide', save); addEventListener('storage', other); document.addEventListener('visibilitychange', back)
+    return () => { removeEventListener('pagehide', save); removeEventListener('storage', other); document.removeEventListener('visibilitychange', back) }
+  }, [save])
+  useEffect(() => { if (!kept) { const t = setInterval(save, 5000); return () => clearInterval(t) } }, [kept, save])
+  const [hurt, setHurt] = useState(damage)
 
   const [page, setPage] = useState('home')
   const [open, setOpen] = useState('')
   const [subs, setSubs] = useState<Record<string, string>>({ chords: 'live', band: 'mix', jam: 'fretboard', songs: 'play', practice: 'today' })
   const go = useCallback((p: string, what = '') => { const [a, b] = p.split('/'); setPage(a); setOpen(what); if (b) setSubs(s => ({ ...s, [a]: b })); scrollTo(0, 0) }, [])
   const [settings, setSettings] = useState(false)
-  const [msg, setMsg] = useState('')
-  const say = useCallback((m: string) => setMsg(m), [])
-  useEffect(() => { if (msg) { const t = setTimeout(() => setMsg(''), 2800); return () => clearTimeout(t) } }, [msg])
+  const [msg, setMsg] = useState<{ text: string; undo?: () => void } | null>(null)
+  const say = useCallback<Store['say']>((text, undo) => setMsg({ text, undo }), [])
+  useEffect(() => { if (msg) { const t = setTimeout(() => setMsg(null), msg.undo ? 7000 : 2800); return () => clearTimeout(t) } }, [msg])
 
   // The metronome lives here so it keeps time while you look at other tools.
   const engine = useRef<Engine | null>(null)
@@ -105,11 +120,11 @@ export function App() {
   useEffect(() => {
     if (!canPickOutput() || (!data.output && !sunk.current)) return
     sunk.current = true
-    void (audio() as any).setSinkId(data.output).catch(() => setMsg('That output isn’t available, so sound stays where it was.'))
+    void (audio() as any).setSinkId(data.output).catch(() => say('That output isn’t available, so sound stays where it was.'))
   }, [data.output])
   useEffect(() => setStrip(data.strip, data.monitor), [data.strip, data.monitor])
   useEffect(() => setMain(data.master), [data.master])
-  useEffect(() => onFeedback(() => setMsg('Sound stopped: it was feeding back. Use wired headphones, then try again.')), [])
+  useEffect(() => onFeedback(() => say('Sound stopped: it was feeding back. Use wired headphones, then try again.')), [])
 
   // Practice session: real elapsed time, saved to the day it started and to the routine item in progress.
   const begun = useRef(0), item = useRef<string | null>(null)
@@ -134,13 +149,13 @@ export function App() {
         const next = left(r.id)
         switchTo(next)
         try { pluck(64, 0.3); setTimeout(() => pluck(71, 0.6), 180) } catch { /* sound is off */ }
-        setMsg(next ? `Next: ${ref.current.routine.find(x => x.id === next)!.name}` : 'Routine complete')
+        say(next ? `Next: ${ref.current.routine.find(x => x.id === next)!.name}` : 'Routine complete')
       }
     }, 500)
-    const leave = () => { switchTo(item.current); save(ref.current) }
+    const leave = () => { switchTo(item.current); save() }
     addEventListener('pagehide', leave)
     return () => { clearInterval(id); removeEventListener('pagehide', leave) }
-  }, [timing, logTime])
+  }, [timing, logTime, save])
   const timer = {
     on: timing, secs, item: timing ? item.current : null,
     spent: (id: string) => (saved(data)[id] ?? 0) + (timing && item.current === id ? secs : 0),
@@ -155,10 +170,14 @@ export function App() {
   const here = NAV.find(n => n.id === page)!
   const sub = here.subs ? subs[page] : ''
   return (
-    <StoreContext.Provider value={{ data, set, say, go, open }}>
+    <StoreContext.Provider value={{ data, set, peek, say, go, open }}>
     <BandProvider click={click}>
       <header className="top"><img className="logo" src="./mark-head.png" alt="" /><h1>KL<span>ÉVO</span></h1>{ticking && page !== 'metronome' && page !== 'home' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}<BandChip onOpen={() => go('band')} />{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round" aria-label="Effects and EQ" aria-pressed={page === 'fx'} onClick={() => go('fx')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" /></svg></button><button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg></button></header>
       <main>
+        {!kept && <div className="error notice" role="alert"><p>Your changes aren’t being saved. This device may be out of space. Keep KLÉVO open and free some space, or save a backup file now.</p>
+          <div className="btns"><button onClick={() => void saveBackup(ref.current)}>Save a backup</button></div></div>}
+        {hurt && <div className="error notice" role="alert"><p>{hurt.copy ? 'Your saved data was damaged, so KLÉVO opened your last good copy. Your newest changes may be missing.' : 'Your saved data was damaged and couldn’t be opened. If you have a backup file, restore it in Settings.'}</p>
+          <div className="btns"><button onClick={() => void saveFile('klevo-damaged-data.txt', new Blob([hurt.text], { type: 'text/plain' }))}>Save the damaged data</button><button onClick={() => setHurt(null)}>Close</button></div></div>}
         {page !== 'home' && <h2 className="pagetitle">{here.id === 'fx' ? 'Effects and EQ' : here.name}</h2>}
         {here.subs && <div className="subnav"><Seg label={here.name} value={sub} options={here.subs} onChange={s => go(`${page}/${s}`)} /></div>}
         {page === 'home' && <Home metro={ctl} timer={timer} />}
@@ -181,7 +200,7 @@ export function App() {
       </main>
       <nav aria-label="Tools">{NAV.filter(n => !n.hidden).map(n => <button key={n.id} className={ON_HOME.includes(n.id) ? 'extra' : n.id === 'home' && ON_HOME.includes(page) ? 'standin' : undefined} aria-current={n.id === (here.hidden ? 'home' : page) ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}</nav>
       {settings && <Settings onClose={() => setSettings(false)} install={install ? () => { void install.prompt(); setInstall(null) } : null} />}
-      {msg && <div className="toast" role="status">{msg}</div>}
+      {msg && <div className={msg.undo ? 'toast undo' : 'toast'} role="status"><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null) }}>Undo</button>}</div>}
     </BandProvider>
     </StoreContext.Provider>
   )

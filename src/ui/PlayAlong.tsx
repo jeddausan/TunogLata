@@ -242,7 +242,7 @@ export function PlayAlong() {
         <Stepper label="Half steps" value={want} min={-6} max={6} onChange={setWant} />
         {want !== shift && <button className="alt big" disabled={!!busy} onClick={applyKey}>{want === 0 ? 'Go back to the original key' : `Change key by ${want > 0 ? '+' : ''}${want}`}</button>}
       </>}
-      {list.length > 0 && <><h2>Your practice songs</h2>{list.map(t => <div className="row" key={t.id}><button className="rowmain" aria-pressed={t.id === track?.id} onClick={() => load(t)}><strong>{t.name}</strong><span>{(t.blob.size / 1e6).toFixed(1)} MB</span></button><Delete what={t.name} onDelete={async () => { await tracks.remove(t.id); set(d => { const { [t.id]: _, ...drills } = d.drills; return { drills } }); setList(await tracks.all()) }} /></div>)}</>}
+      {list.length > 0 && <><h2>Your practice songs</h2>{list.map(t => <div className="row" key={t.id}><button className="rowmain" aria-pressed={t.id === track?.id} onClick={() => load(t)}><strong>{t.name}</strong><span>{(t.blob.size / 1e6).toFixed(1)} MB</span></button><Delete what={t.name} onDelete={async () => { await tracks.remove(t.id); set(d => { const { [t.id]: _, ...drills } = d.drills; return { drills } }); setList(await tracks.all()); return () => tracks.put(t).then(tracks.all).then(setList) }} /></div>)}</>}
     </section>
   )
 }
