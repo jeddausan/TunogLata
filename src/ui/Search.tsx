@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { canSearchYouTube, popularAudius, searchAudius, searchYouTube, youtubeId, youtubeResults, type Find } from '../lib/search'
+import { canSearchYouTube, chordResults, popularAudius, searchAudius, searchYouTube, youtubeId, youtubeResults, type Find } from '../lib/search'
 import { Delete, clock, useStore } from './kit'
 
 type Result = Find[] | 'busy' | 'failed'
@@ -56,6 +56,8 @@ export function Search({ open, onOpen, fresh }: { open: Find | null; onOpen: (f:
         <button className="alt">Search</button>
       </form>
       {asked && <>
+        <a className="btn big" href={chordResults(asked)} target="_blank" rel="noopener">Find chords for “{asked.length > 20 ? `${asked.slice(0, 20)}…` : asked}” on the web</a>
+        <p className="hint">Or pick a song under Audius below, and KLÉVO works out its chords itself.</p>
         <h2>YouTube</h2>
         {canSearchYouTube && rows(tube, 'No videos found.', 'YouTube search isn’t available right now. You can search on YouTube itself instead.')}
         {(!canSearchYouTube || tube === 'failed') && <>

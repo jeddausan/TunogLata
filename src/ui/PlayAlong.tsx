@@ -8,7 +8,7 @@ import { pitchShift, wav } from '../lib/shift'
 import { tracks, type Track } from '../lib/files'
 import { DEFAULTS, newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
-import { fetchSong, type Find } from '../lib/search'
+import { chordResults, fetchSong, type Find } from '../lib/search'
 import { useDrill } from './Drill'
 import { Search } from './Search'
 import { Video } from './Video'
@@ -71,6 +71,7 @@ export function PlayAlong() {
 
   const load = (t: Track, from: Find | null = null) => {
     net.current?.abort(); setGetting(null); setLost(''); setFind(from); job.current++; setBusy(null); setError(''); setTrack(t); setSrc(URL.createObjectURL(t.blob)); setTime(0); setGrid(null); setClick(false); keyed.current = null; setShift(0); setWant(0); setFound(null)
+    void detect(t.blob) // the chords show without being asked for
   }
   const keep = (f: Find) => set(d => ({ finds: [f, ...d.finds.filter(x => x.id !== f.id)].slice(0, 20) }))
   const openFind = async (f: Find) => {
@@ -126,7 +127,7 @@ export function PlayAlong() {
     catch { if (!off()) setError('This file can’t be read. Try an MP3, M4A or WAV file.') }
     if (!off()) setBusy(null)
   }
-  const detect = () => work('Finding the key and chords', async (buf, step, off) => { const x = await mono(buf), r = await analyse(x, FILE_RATE, step, off); if (r) { setTempo(findTempo(x, FILE_RATE)); setFound(r) } })
+  const detect = (from?: Blob) => work('Finding the chords', async (buf, step, off) => { const x = await mono(buf), r = await analyse(x, FILE_RATE, step, off); if (r) { setTempo(findTempo(x, FILE_RATE)); setFound(r) } }, from)
   const render = (what: string, semi: number, beats: Grid | null) => {
     drill.cancel()
     const swap = (blob: Blob) => {
@@ -194,11 +195,13 @@ export function PlayAlong() {
     <section className="page">
       <Search open={find} fresh={!track && list.length === 0} onOpen={f => void openFind(f)} />
       {find?.from === 'youtube' && <Video key={find.id} find={find} onTitle={(title, artist) => { const f = { ...find, title: title.slice(0, 80), artist: artist.slice(0, 80) }; setFind(f); keep(f) }} />}
+      {find?.from === 'youtube' && find.title !== 'YouTube video' && <><a className="btn big" href={chordResults(`${find.title} ${find.artist}`)} target="_blank" rel="noopener">Find chords on the web</a>
+        <p className="hint">KLÉVO can’t hear YouTube, so it can’t work these out.</p></>}
       {find && getting !== null && <><h2 className="songname">{find.title}</h2><div className="busy" role="status"><span>Loading the song… {Math.round(getting * 100)}%</span><progress value={getting} /><button className="quiet" onClick={close}>Cancel</button></div></>}
       {lost && <><p className="error" role="alert">{lost}</p><button onClick={() => void openFind(find!)}>Try again</button></>}
       {(find || track) && getting === null && <button className="quiet" onClick={close}>Close this song</button>}
       {!find && <label className="filepick new"><input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" onChange={e => { void add(e.target.files?.[0]); e.target.value = '' }} /><strong>{track ? 'Open another song' : 'Open a song from your device'}</strong><span>MP3, M4A or WAV. It stays on this device.</span></label>}
-      {!track && !find && list.length === 0 && <p className="hint">Search or open a song to slow it down, loop the hard part, change its key, bring out the bass and find its chords.</p>}
+      {!track && !find && list.length === 0 && <p className="hint">Search a song or open one from your device to see its chords. You can also slow it down, loop the hard part and change its key.</p>}
       <audio ref={el} src={src || undefined} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} onLoadedMetadata={e => { const p = e.currentTarget; p.preservesPitch = true; p.playbackRate = speed / 100; setLength(Number.isFinite(p.duration) ? p.duration : 0) }} onError={() => src && setError('This file can’t be played here. Try an MP3, M4A or WAV file.')} />
       {track && <>
         <h2 className="songname">{track.name}</h2>
@@ -213,6 +216,18 @@ export function PlayAlong() {
         {busy && <div className="busy" role="status"><span>{busy.what}… {Math.round(busy.p * 100)}%</span><progress value={busy.p} /><button className="quiet" onClick={() => { job.current++; setBusy(null) }}>Cancel</button></div>}
         {error && <p className="error" role="alert">{error}</p>}
         {drill.ui}
+        <h2>Key and chords</h2>
+        {!found && <button className="big" disabled={!!busy} onClick={() => void detect()}>Find the key and chords</button>}
+        {found && !key && <p className="hint">No clear chords found in this recording.</p>}
+        {found && key && <>
+          <div className="found key"><span>Key</span><strong>{keyName(key)}</strong><ScaleNotes k={key} />
+            <p>{found.sure ? 'Clear result.' : `Close call. It could also be ${found.others.map(k => keyName({ ...k, root: (k.root + shift + 12) % 12 })).join(' or ')}.`}{Math.abs(found.cents) > 12 ? ` The recording is ${Math.abs(found.cents)} cents ${found.cents < 0 ? 'below' : 'above'} standard tuning.` : ''}</p></div>
+          <p className="hint">Tap a chord to jump to it. These are worked out by listening, so check them by ear.</p>
+          <div className="timeline">{found.segments.map((s, i) => <button key={i} ref={i === idx ? rowRef : undefined} aria-current={i === idx} onClick={() => seek(s.start + 0.01)}><span>{clock(s.start)}</span><strong>{s.chord < 0 ? '–' : chordName(moved(s.chord), key)}</strong></button>)}</div>
+          <button className="big new" onClick={toBacking}>{looped ? 'Jam over the loop’s chords' : 'Jam over these chords'}</button>
+          <p className="hint">Makes a backing track at about {Math.round((tempo * speed) / 100)} bpm. Set a loop first to use only that part.</p>
+          <button className="quiet" onClick={toSongbook}>Copy these chords to the songbook</button>
+        </>}
         <h2>Speed</h2>
         <Stepper label="Playback speed" unit="%" value={speed} min={40} max={150} step={5} onChange={setSpeed} />
         <h2>Click</h2>
@@ -226,18 +241,6 @@ export function PlayAlong() {
         <h2>Key change</h2>
         <Stepper label="Half steps" value={want} min={-6} max={6} onChange={setWant} />
         {want !== shift && <button className="alt big" disabled={!!busy} onClick={applyKey}>{want === 0 ? 'Go back to the original key' : `Change key by ${want > 0 ? '+' : ''}${want}`}</button>}
-        <h2>Key and chords</h2>
-        {!found && <button className="big" disabled={!!busy} onClick={detect}>Find the key and chords</button>}
-        {found && !key && <p className="hint">No clear chords found in this recording.</p>}
-        {found && key && <>
-          <div className="found key"><span>Key</span><strong>{keyName(key)}</strong><ScaleNotes k={key} />
-            <p>{found.sure ? 'Clear result.' : `Close call. It could also be ${found.others.map(k => keyName({ ...k, root: (k.root + shift + 12) % 12 })).join(' or ')}.`}{Math.abs(found.cents) > 12 ? ` The recording is ${Math.abs(found.cents)} cents ${found.cents < 0 ? 'below' : 'above'} standard tuning.` : ''}</p></div>
-          <p className="hint">Tap a chord to jump to it.</p>
-          <div className="timeline">{found.segments.map((s, i) => <button key={i} ref={i === idx ? rowRef : undefined} aria-current={i === idx} onClick={() => seek(s.start + 0.01)}><span>{clock(s.start)}</span><strong>{s.chord < 0 ? '–' : chordName(moved(s.chord), key)}</strong></button>)}</div>
-          <button className="big new" onClick={toBacking}>{looped ? 'Jam over the loop’s chords' : 'Jam over these chords'}</button>
-          <p className="hint">Makes a backing track at about {Math.round((tempo * speed) / 100)} bpm. Set a loop first to use only that part.</p>
-          <button className="quiet" onClick={toSongbook}>Copy these chords to the songbook</button>
-        </>}
       </>}
       {list.length > 0 && <><h2>Your practice songs</h2>{list.map(t => <div className="row" key={t.id}><button className="rowmain" aria-pressed={t.id === track?.id} onClick={() => load(t)}><strong>{t.name}</strong><span>{(t.blob.size / 1e6).toFixed(1)} MB</span></button><Delete what={t.name} onDelete={async () => { await tracks.remove(t.id); set(d => { const { [t.id]: _, ...drills } = d.drills; return { drills } }); setList(await tracks.all()) }} /></div>)}</>}
     </section>
