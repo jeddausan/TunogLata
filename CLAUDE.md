@@ -43,7 +43,10 @@ Jed's seven rules (December 2026) come first. Every new screen follows them, and
 - On a phone the top bar shows the logo and the name of the tool; KLÉVO is written there only on Home. A laptop keeps KLÉVO there and has a page title.
 - Laptop lists with details (Exercises) show the list on the left and the chosen item on the right.
 - No generic AI-template looks (Jed's standard): every element has a job; each section is one card (`.block`), not boxes inside boxes; no decoration, stats or motion that do nothing. The background is a quiet navy shade, not flat (phone and laptop) and without coloured glows.
-- **Background and cards (Jed's choice):** four faint bass strings sway slowly behind every screen (`src/ui/Backdrop.tsx`), and cards are see-through (`--glass`, 55% solid) so they show. Small gray text straight on the page uses the lighter `--loose`, because a string can pass right behind it; brighter strings or clearer cards than this make text hard to read, and `tests/spacing.test.ts` checks it. This is the one motion that never stops, so it eases in and out over 10 seconds or more, moves only by `transform` (no work for the sound's thread) and stops with Reduce Motion. Anything that content scrolls under (bottom bars, pop-ups, the mixer) stays solid.
+- **Background and cards (Jed's choice):** four faint bass strings sway slowly behind every screen (`src/ui/Backdrop.tsx`), and cards are see-through (`--glass`, 55% solid) so they show. Small gray text straight on the page uses the lighter `--loose`, because a string can pass right behind it; brighter strings or clearer cards than this make text hard to read, and `tests/spacing.test.ts` checks it. This is the one motion that never stops, so it eases in and out over 10 seconds or more, moves only by `transform` (no work for the sound's thread) and stops with Reduce Motion. Pop-ups and the mixer stay solid.
+- **Frosted bars:** the top bar, a phone's bottom bar and the bar of buttons above it are `--bar` with an 8px blur; side menus stay solid. Write only `backdrop-filter`: with `-webkit-backdrop-filter` beside it, the build drops the standard one and the blur is gone.
+- Cards and bars turn solid with Reduce Transparency or Increase Contrast. An iPhone only tells websites about Increase Contrast.
+- **Letter spacing goes with the size:** `--s1` to `--s8`, next to `--f1` to `--f8`. Exceptions: tab, KLÉVO and the band's code.
 - The phone's bottom bar holds at most five tools (Jed's rule): Home, Tuner, Metronome, Band, Songs. Jam and Practice are reached from Home; the laptop side menu lists all seven.
 - Simple words in the UI, and errors that say what to do next.
 
@@ -53,6 +56,7 @@ Jed's seven rules (December 2026) come first. Every new screen follows them, and
 - **Addresses** (`src/lib/route.ts`): each screen has one (`#songs/book`; Home has none), so Back, Refresh and the browser tab's name work. Tools are pushed to the history; tabs inside a tool replace each other. Back closes the top pop-up first, through its `cancel` event, so typed text is still asked about. New screens go in `NAV`.
 - **A screen that crashes** shows `Guard` (`src/ui/Guard.tsx`), and the rest of the app keeps working.
 - **Never lose work:** leaving the Recorder keeps the take (`leave` in `src/ui/Studio.tsx`, never `halt`). Sheets with typed text pass `dirty`. Every delete uses `Delete` or `useUndo`, which offer Undo; a delete outside the store returns how to put it back.
+- **Dragging a pop-up down** closes it on a phone (`src/lib/drag.ts`, `Sheet` in `src/ui/kit.tsx`). Sliders, text fields, necks and scrolled content keep their own touches, and typed text is still asked about.
 - **Updates:** the page reloads itself for a new version only within 20 seconds of opening and if nothing was touched.
 - **iPhone audio:** sound must start from a tap. The count-in plays and pauses the song during the tap so that it may start later (`unlock` in `src/ui/PlayAlong.tsx`).
 - **One microphone:** phones silence the first stream when a second opens. Always go through `openMic`, which shares one (`borrowInput` in `src/lib/input.ts`).
@@ -69,6 +73,7 @@ Jed's seven rules (December 2026) come first. Every new screen follows them, and
 - The count-in starting a song by itself on an iPhone.
 - Tuner, recorder timing and exercise scoring with a real bass.
 - The Band tab (mixer, inputs and outputs, recording) on real phones, instruments and the real pairing service.
+- Dragging pop-ups closed on real phones: tested only with made-up touches in a browser.
 - Band count-in and redoing a part on real phones: tested only in a browser with made-up sound. Phones with Bluetooth sound will hear the click late.
 - Key and tempo of searched songs: needs the repository variable `GETSONG_KEY` (see the README), then a new publish run. Built from the service's documentation and never tried with a real key.
 - YouTube results inside the app: needs the repository variable `YOUTUBE_KEY` (see the README), then a new publish run.

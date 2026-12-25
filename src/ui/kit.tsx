@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { AppData } from '../lib/store'
+import { closes, follow, settle, speed, type Point } from '../lib/drag'
 import { merge } from '../lib/merge'
 
 export interface Store { data: AppData; set: (change: Partial<AppData> | ((d: AppData) => Partial<AppData>)) => void; /** The newest data, also right after a `set`. */ peek: () => AppData; say: (msg: string, undo?: () => void) => void; go: (page: string, open?: string) => void; /** Something the last `go` asked the screen to open. */ open: string }
@@ -87,6 +88,51 @@ export function Sheet({ title, menu, dirty, onClose, children }: { title: string
   const close = () => (dirty ? setAsking(n => n + 1) : leave())
   // The browser can close a dialog without asking the page (Android's back gesture), so it is opened again, with the question on top.
   const shut = () => { if (leaving) return; if (dirty) { ref.current?.showModal(); setAsking(n => n + 1) } else leave() }
+  // On a phone a pop-up can be dragged down to close it. It can be caught again while it is still moving.
+  const now = useRef({ dirty, leaving, onClose }); now.current = { dirty, leaving, onClose }
+  useEffect(() => {
+    const d = ref.current!, z = zoom()
+    let y = 0, v = 0, frame = 0, held: { x: number; y: number; from: number; moving: boolean; points: Point[] } | null = null
+    const put = (to: number) => { y = to; d.style.transform = to ? `translateY(${to}px)` : ''; d.style.setProperty('--shown', String(1 - Math.min(1, Math.max(0, to / out())))) }
+    const out = () => innerHeight / z - d.offsetTop
+    const spring = (to: number, done?: () => void) => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { v = 0; if (done) done(); else put(0); return }
+      const from = y, first = v, start = performance.now()
+      const step = () => {
+        const s = settle(from, first, to, (performance.now() - start) / 1000); v = s.v
+        if (done ? s.y >= out() : Math.abs(s.y - to) < 0.5 && Math.abs(s.v) < 20) { frame = 0; v = 0; if (done) done(); else put(to); return }
+        put(s.y); frame = requestAnimationFrame(step)
+      }
+      frame = requestAnimationFrame(step)
+    }
+    const letGo = () => {
+      if (!closes(y, v, out())) { if (y) spring(0); return }
+      if (now.current.dirty) { spring(0); setAsking(n => n + 1) } else spring(out() + 48, () => now.current.onClose())
+    }
+    const down = (e: TouchEvent) => {
+      const at = e.target as Element, t = e.touches[0]
+      if (e.touches.length > 1) { if (held) { held = null; letGo() } return }
+      if (wide.matches || now.current.leaving) return
+      // Sliders, text and anything that scrolls sideways keep their own touches.
+      if (!frame && (at.closest('input, select, textarea, .neck-scroll, .tabbox') || (d.scrollTop > 0 && !at.closest('header')))) return
+      cancelAnimationFrame(frame); frame = 0
+      held = { x: t.clientX / z, y: t.clientY / z, from: y, moving: y !== 0, points: [{ t: e.timeStamp, y }] }
+    }
+    const move = (e: TouchEvent) => {
+      if (!held) return
+      const t = e.touches[0], dx = t.clientX / z - held.x, dy = t.clientY / z - held.y
+      if (!held.moving) {
+        if (!dx && !dy) return
+        if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable) { held = null; return }
+        held.moving = true; d.style.animation = 'none'
+      }
+      e.preventDefault()
+      put(follow(held.from + dy, d.offsetHeight)); held.points.push({ t: e.timeStamp, y })
+    }
+    const up = (e: TouchEvent) => { if (!held) return; const h = held; held = null; if (!h.moving) return; h.points.push({ t: e.timeStamp, y }); v = speed(h.points); letGo() }
+    d.addEventListener('touchstart', down, { passive: true }); d.addEventListener('touchmove', move, { passive: false }); d.addEventListener('touchend', up); d.addEventListener('touchcancel', up)
+    return () => { cancelAnimationFrame(frame); d.removeEventListener('touchstart', down); d.removeEventListener('touchmove', move); d.removeEventListener('touchend', up); d.removeEventListener('touchcancel', up) }
+  }, [])
   return (
     <SheetContext.Provider value={leave}>
     <dialog ref={ref} style={spot} className={(menu ? 'menu' : '') + (leaving ? ' leaving' : '')} aria-label={title} onCancel={e => { e.preventDefault(); close() }} onClose={shut} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }} onClick={e => { if (e.target === ref.current) close() }}>

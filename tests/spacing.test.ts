@@ -42,6 +42,14 @@ describe('type', () => {
     expect(sizes.filter(v => v !== 'inherit' && !/^var\(--f[1-8]\)$/.test(v))).toEqual([])
     for (const m of page.matchAll(/font: [\d]+ (\d+)px/g)) expect([12, 14, 16, 20, 28, 48]).toContain(Number(m[1]))
   })
+  it('spaces the letters to suit the size: small text a little open, large text tighter', () => {
+    const s = [1, 2, 3, 4, 5, 6, 7, 8].map(n => Number(css.match(new RegExp(`--s${n}: (-?[\\d.]+)(?:em|;)`))?.[1]))
+    expect(s[0]).toBeGreaterThan(0); expect(s[1]).toBe(0)
+    s.slice(1).forEach((x, i) => expect(x).toBeLessThanOrEqual(s[i]))
+    // Tab lines up in columns, and the band's code is spread out to be read aloud.
+    const wrong = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => !/\.tab\b|\.bandcode/.test(m[1])).flatMap(m => [...m[2].matchAll(/font-size: var\(--f(\d)\)/g)].filter(f => !m[2].includes(`letter-spacing: var(--s${f[1]})`)).map(() => m[1].trim()))
+    expect(wrong).toEqual([])
+  })
   it('has three weights', () => {
     const weights = [...(css + page).matchAll(/font-weight:\s*(\w+)|font: (\d+) /g)].map(m => m[1] ?? m[2])
     expect(weights.length).toBeGreaterThan(20)
@@ -49,7 +57,7 @@ describe('type', () => {
   })
   it('leaves no size or weight to the browser', () => {
     // Browsers draw bold inside bold at 900, and small text at 83% of what is around it.
-    expect(rest).toMatch(/\nb, strong \{ font-weight: 700; \}/); expect(rest).toMatch(/\nsmall \{ font-size: var\(--f1\); \}/)
+    expect(rest).toMatch(/\nb, strong \{ font-weight: 700; \}/); expect(rest).toMatch(/\nsmall \{ font-size: var\(--f1\);/)
   })
 })
 
@@ -78,6 +86,20 @@ describe('one accent', () => {
     const page = over(hex('wire'), hex('page-top'), line)
     expect((light(hex('loose')) + 0.05) / (light(page) + 0.05)).toBeGreaterThanOrEqual(4.5)
     for (const c of ['block', 'card', 'track-card', 'settings', 'toollist button']) expect(rest).toMatch(new RegExp(`:is\\([^)]*\\.${c}\\b[^)]*\\) \\{ background: var\\(--glass\\)`))
+  })
+  it('has frosted bars that stay readable over the brightest thing that scrolls under them', () => {
+    const hex = (n: string) => { const h = css.match(new RegExp(`--${n}: (#[0-9a-f]{6})`))![1]; return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) }
+    const light = (c: number[]) => { const [r, g, b] = c.map(x => x / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+    const k = Number(css.match(/--bar: color-mix\(in srgb, var\(--bg\) (\d+)%, transparent\)/)?.[1]) / 100
+    const under = hex('bg').map((x, i) => x * k + hex('knob')[i] * (1 - k))
+    expect((light(hex('loose')) + 0.05) / (light(under) + 0.05)).toBeGreaterThanOrEqual(4.5)
+    for (const bar of ['\\.top', 'nav', '\\.dock::before']) expect(rest).toMatch(new RegExp(`(^|[\\s,(])${bar}[^{}]*\\{[^{}]*backdrop-filter: blur\\(8px\\)`))
+    // The build adds the older iPhone form itself. Written by hand as well, it drops the standard one and the blur is gone.
+    expect(css).not.toContain('-webkit-backdrop-filter')
+  })
+  it('turns solid when the device asks for less transparency or more contrast', () => {
+    const m = css.match(/@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{([\s\S]*?)\n\}/)
+    for (const t of ['--glass: var(--card)', '--bar: var(--bg)', '.top, nav, .dock::before, dialog::backdrop { backdrop-filter: none; }']) expect(m?.[1]).toContain(t)
   })
   it('shows where you are without it', () => {
     for (const m of rest.matchAll(/nav[^{}]*\[aria-current\][^{]*\{([^}]*)\}/g)) expect(m[1]).not.toContain('--main')
