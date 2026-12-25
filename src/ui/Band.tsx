@@ -263,7 +263,8 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
       const l = await what(mine)
       if (!mine()) return l.close()
       link.current = l; setCode(l.code); setRole(as); setBusy(false); clicks.current.lock(as === 'follow')
-    } catch (e) { if (mine()) { setBusy(false); setError((e as Error).message) } }
+      return true
+    } catch (e) { if (mine()) { setBusy(false); setError((e as Error).message); return false } }
   }
   const start = () => { void open('lead', mine => lead({
     message: (m, reply, from) => {
@@ -290,12 +291,28 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
   })) }
   const joinBand = (typed: string) => {
     audio() // iPhone only allows sound that starts from a tap, and this is the tap
-    void open('follow', mine => join(typed, {
+    void enter(typed)
+  }
+  /** `had` is what was allowed before the connection dropped, and `tries` how often to try again. */
+  const enter = async (typed: string, had?: { sound: boolean; record: boolean }, tries = 0) => {
+    const ok = await open('follow', mine => join(typed, {
       message: m => { if (!mine()) return; if (m.t === 'stuff') setOffer(m); else followRef.current(m) },
       echo: () => mirror(audio()),
       count: () => {},
-      lost: () => { if (mine()) { leave(); say('The band ended or the connection dropped.') } },
+      lost: () => {
+        if (!mine()) return
+        const allowed = { ...allow.current }
+        leave(); say('Connection lost. Getting you back into the band…')
+        void enter(typed, allowed, 12)
+      },
     }))
+    if (ok && had) { allow.current = { ...had }; setSound(had.sound); setRecord(had.record); say('Back in the band') }
+    if (ok !== false || !had) return
+    setError('')
+    if (tries <= 1) return say('The band ended or the connection dropped. Join again with the code.')
+    const at = session.current
+    await new Promise(r => setTimeout(r, 8000))
+    if (session.current === at) void enter(typed, had, tries - 1)
   }
 
   // Followers tell the leader who they are whenever that changes, and every few seconds.
