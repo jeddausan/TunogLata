@@ -26,8 +26,9 @@ input, textarea { font: inherit; font-size: 16px; color: var(--text); background
 .card .code { font-size: 48px; line-height: 1.1; letter-spacing: .08em; }
 .ball { width: 128px; height: 128px; border-radius: 50%; background: var(--main); color: var(--on-main); font-size: 48px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; animation: pop .25s ease-out; }
 .ball small { font-size: 20px; }
-.board div { display: grid; grid-template-columns: 24px repeat(15, 1fr); align-items: center; text-align: center; }
-.board i { font-style: normal; font-size: 12px; color: var(--dim); border-radius: 4px; }
+.board div { display: grid; grid-template-columns: 24px repeat(8, 1fr); gap: 4px; align-items: center; text-align: center; }
+.board b { grid-row: span 2; }
+.board i { font-style: normal; font-size: 14px; white-space: nowrap; color: var(--dim); border-radius: 4px; }
 .board i.on { background: var(--main); color: var(--on-main); font-weight: 700; }
 .bingo { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; width: 100%; max-width: 360px; align-self: center; text-align: center; }
 .bingo button { padding: 0; aspect-ratio: 1; font-size: 20px; }
