@@ -1,5 +1,5 @@
 /** The accent color for a hue, kept light enough to read with dark text on it and on the dark page. */
-export const ORANGE_HUE = 13
+export const ORANGE_HUE = 14
 
 const hex = (h: number, l: number) => {
   const a = Math.min(l, 1 - l)
@@ -11,13 +11,13 @@ export const contrast = (x: string, y: string) => { const [a, b] = [light(x), li
 
 export function accent(hue: number) {
   let l = 0.57
-  while (contrast(hex(hue, l), '#090e1f') < 4.5) l += 0.01
+  while (contrast(hex(hue, l), '#0c101b') < 4.5) l += 0.01
   return { main: hex(hue, l), soft: hex(hue, Math.max(0.75, l + 0.08)) }
 }
 
 /** null puts back the app's own orange. */
 export function applyAccent(hue: number | null, style: CSSStyleDeclaration = document.documentElement.style) {
   const c = hue === null ? null : accent(hue)
-  const vars = { '--main': c?.main, '--ring': c?.main, '--sel': c?.main, '--nav-on': c && `${c.main}29`, '--tint': c && `${c.main}59`, '--on-nav': c?.soft, '--chord': c?.soft }
+  const vars = { '--main': c?.main, '--ring': c?.main, '--sel': c?.main, '--tint': c && `${c.main}59`, '--chord': c?.soft }
   for (const [k, v] of Object.entries(vars)) if (v) style.setProperty(k, v); else style.removeProperty(k)
 }

@@ -24,10 +24,22 @@ describe('colors', () => {
   const v = (n: string) => css.match(new RegExp(`--${n}: (#[0-9a-f]{6})`))![1]
   const light = (hex: string) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
   it('keeps text readable', () => {
-    for (const [text, back] of [['ink', 'bg'], ['ink', 'panel'], ['dim', 'bg'], ['dim', 'panel'], ['dim', 'raise'], ['dark', 'main'], ['on-live', 'live'], ['on-good', 'good'], ['on-rec', 'rec'], ['on-warn', 'warn'], ['chord', 'deep'], ['on-nav', 'card'], ['on-pad', 'kick'], ['on-pad', 'snare'], ['on-pad', 'clap']]) {
+    for (const [text, back] of [['ink', 'bg'], ['ink', 'panel'], ['dim', 'bg'], ['dim', 'panel'], ['dim', 'raise'], ['dark', 'main'], ['on-live', 'live'], ['on-good', 'good'], ['on-rec', 'rec'], ['on-warn', 'warn'], ['chord', 'deep'], ['on-nav', 'card'], ['on-nav', 'nav-bg'], ['ink', 'nav-bg'], ['dim', 'nav-bg'], ['dim', 'card'], ['blue', 'bg'], ['on-pad', 'kick'], ['on-pad', 'snare'], ['on-pad', 'clap']]) {
       const [a, b] = [light(v(text)), light(v(back))].sort((x, y) => y - x)
       expect((a + 0.05) / (b + 0.05), `${text} on ${back}`).toBeGreaterThanOrEqual(4.5)
     }
+  })
+})
+
+describe('the two colors with a job', () => {
+  it('blue shows where you are, whatever accent was chosen', () => {
+    const accent = readFileSync('src/lib/accent.ts', 'utf8')
+    expect(accent).not.toMatch(/'--(nav-on|on-nav|blue)'/)
+    expect(css).toMatch(/nav \[aria-current\][^{]*\{[^}]*var\(--blue\)/)
+  })
+  it('has no glowing edges', () => {
+    // A shadow with no offset and a soft edge is a glow.
+    expect([...css.matchAll(/(?:box-shadow|drop-shadow)[:(][^;}]*?(?<!0 )\b0 0 (?:[1-9]\d*)px (?!\d)[^;}]*/g)].map(m => m[0])).toEqual([])
   })
 })
 

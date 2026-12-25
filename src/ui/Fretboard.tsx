@@ -84,7 +84,7 @@ export function Fretboard() {
           return s.notes.includes(d) ? { text: label === 'notes' ? spellIn(m, root, s.notes) : DEGREES[d], root: !chord && d === 0, kind: chord ? 'ghost' : undefined, faint: lit !== null && lit !== m } : lit === m ? { text: spellIn(m, root, s.notes) } : null
         }} />
       <Stepper label="Neck position" value={from} min={0} max={15 - ROWS} unit={from ? '' : ''} onChange={setFrom} />
-      {chord && <p className="hint">Circles with numbers are the chord: which finger to use, O for an open string. Orange is the root. Gray notes are the rest of the scale.</p>}
+      {chord && <p className="hint">Circles with numbers are the chord: which finger to use, O for an open string. The brightest one is the root. Gray notes are the rest of the scale.</p>}
       </div>
       <div className="col">
       {chord && <div className="block new"><h2>Chord voicings</h2><div className="sounds">{VOICINGS.map(v => <button key={v.id} role="radio" aria-checked={voice === v.id} onClick={() => { setVoice(v.id); strum(v.id) }}>{v.name}<Icon d={SPEAKER} /></button>)}</div></div>}

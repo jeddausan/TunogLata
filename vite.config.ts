@@ -13,12 +13,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: null,
       includeAssets: ['icon-180.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2,png}'], globIgnores: ['launch/**'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2,png,svg}'], globIgnores: ['launch/**'] },
       manifest: {
         name: 'KLÉVO', short_name: 'KLÉVO',
         description: 'Practice toolkit for bass players: tuner, metronome, chord detector, grooves and more. Works offline.',
         display: 'standalone', start_url: './', scope: './',
-        background_color: '#090e1f', theme_color: '#090e1f',
+        background_color: '#0c101b', theme_color: '#0c101b',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
