@@ -4,7 +4,7 @@ import { impulse, output } from '../lib/fx'
 import { KINDS, isBandTake, loudness, overdub, picture, stamp, type Kind, type Project, type Track } from '../lib/multi'
 import { projects, saveFile, takes, type Take } from '../lib/files'
 import { loud, wav } from '../lib/shift'
-import { level as levelAll, squeeze, type Clip } from '../lib/edit'
+import { evened, level as levelAll, loudMix, presence, squeeze, type Clip } from '../lib/edit'
 import { Editor, type Range } from './Editor'
 import { newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
@@ -216,16 +216,20 @@ export function Studio({ band = false }: { band?: boolean }) {
     edit(x => ({ ...x, tracks: h.tracks })); setLoaded(n => n + 1); setPos(0); setRange({ from: 0, to: 1e9 })
   }
 
-  const mixdown = async () => {
+  /** `final` also evens out the tracks and makes the result louder. The project stays as it is. */
+  const mixdown = async (final = false) => {
     if (!p || !length) return
     setState('busy')
     try {
       const rate = audio().sampleRate, secs = length + ring(p.tracks), off = new OfflineAudioContext(2, Math.ceil(secs * rate), rate), m = off.createGain(), lim = off.createDynamicsCompressor()
       m.gain.value = p.master; lim.threshold.value = -2; lim.ratio.value = 20; lim.attack.value = 0.002; m.connect(lim).connect(off.destination)
       const fx = room(off, m)
-      for (const t of p.tracks) { const b = sound.current.get(t.id); if (!b) continue; const s = off.createBufferSource(), g = off.createGain(); s.buffer = b; g.gain.value = loudness(t, p.tracks); s.connect(g).connect(shape(off, t, m, fx).into); s.start(t.start) }
+      const even = final ? evened(p.tracks.map(t => { const b = sound.current.get(t.id); return b && loudness(t, p.tracks) ? presence(b.getChannelData(0), b.sampleRate) : 0 })) : []
+      const tracks = final ? p.tracks.map((t, i) => ({ ...t, volume: even[i] })) : p.tracks
+      for (const t of tracks) { const b = sound.current.get(t.id); if (!b) continue; const s = off.createBufferSource(), g = off.createGain(); s.buffer = b; g.gain.value = loudness(t, tracks); s.connect(g).connect(shape(off, t, m, fx).into); s.start(t.start) }
       const out = await off.startRendering(), stereo = p.tracks.some(t => t.pan || t.reverb)
-      await takes.put({ id: newId(), name: `${p.name} mix`, date: Date.now(), secs, blob: wav(levelAll(stereo ? [out.getChannelData(0), out.getChannelData(1)] : [out.getChannelData(0)]), rate, 24), ...(band && { band }) }); say('Mix saved below'); void refresh()
+      const chans = stereo ? [out.getChannelData(0), out.getChannelData(1)] : [out.getChannelData(0)]
+      await takes.put({ id: newId(), name: `${p.name} ${final ? 'final mix' : 'mix'}`, date: Date.now(), secs, blob: wav(final ? loudMix(chans, rate) : levelAll(chans), rate, 24), ...(band && { band }) }); say('Mix saved below'); void refresh()
     } catch { setError('The mix could not be saved. The device may be out of space.') }
     if (alive.current) setState('idle')
   }
@@ -260,7 +264,7 @@ export function Studio({ band = false }: { band?: boolean }) {
           <div className="between vol"><input type="range" aria-label={`${t.name} volume`} min={0} max={100} value={Math.round(t.volume * 100)} style={{ '--fill': `${t.volume * 100}%` } as React.CSSProperties} onChange={e => track(t.id, { volume: Number(e.target.value) / 100 })} />{!busy && <Delete label="✕" what={t.name} onDelete={() => { sound.current.delete(t.id); edit(x => ({ ...x, tracks: x.tracks.filter(y => y.id !== t.id) })) }} />}</div>
         </div>
       })}
-      <div className="btns new"><button onClick={() => { projects.all().then(l => setAll(l.filter(mine))).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || (!length && !editing)} aria-pressed={editing} onClick={() => setEditing(!editing)}>Edit</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button>{!band && <button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button>}</div>
+      <div className="btns new"><button onClick={() => { projects.all().then(l => setAll(l.filter(mine))).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || (!length && !editing)} aria-pressed={editing} onClick={() => setEditing(!editing)}>Edit</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button><button disabled={busy || !length} onClick={() => void mixdown(true)}>Final mix</button>{!band && <button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button>}</div>
       {editing && length > 0 && <Editor tracks={p.tracks} length={length} range={range} onRange={setRange} onSound={reshape} onTrack={tweak} onPlay={playPart} onUndo={history.current.length ? undo : null} />}
       <p className="hint">{band ? 'Tap the name above to open another take.' : `${data.delay === null ? 'Tracks line up best after the sound delay check in Practice, Exercises. ' : ''}Use headphones, so the other tracks stay out of the new one.`}</p>
       {list.length > 0 && <h2>Mixes and takes</h2>}

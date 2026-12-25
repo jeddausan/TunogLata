@@ -578,3 +578,5 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 .dock:is(.transport, .transport2)::before { background: var(--bg); border-top: 1px solid var(--line); }
 /* The words in an empty track start clear of the position line. */
 .lane span { padding-left: 8px; }
+/* A strip used alone has no Solo, so Mute takes the row. */
+.strip fieldset .wide { grid-column: 1 / -1; }

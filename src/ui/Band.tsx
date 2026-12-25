@@ -325,8 +325,11 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
   }, [role])
   // "Keep everyone on my sound"
   useEffect(() => {
-    if (role === 'lead' && sync) link.current?.send({ t: 'mix', fx: data.fx, level: data.monitor, strip: data.strip, input: null, output: null })
+    if (role === 'lead' && sync) link.current?.send({ t: 'mix', fx: data.fx, level: data.monitor, strip: { ...data.strip, mute: false, solo: false, held: false }, input: null, output: null })
   }, [role, sync, data.fx, data.monitor, data.strip, count])
+
+  // Solo lasts only as long as the band does.
+  useEffect(() => { if (!role && (data.strip.solo || data.strip.held)) set({ strip: { ...data.strip, solo: false, held: false } }) }, [role, data.strip])
 
   // The leader repeats its next beat; followers keep comparing clocks.
   useEffect(() => {
