@@ -2,12 +2,12 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { FX_PRESETS, meters, type Fx } from '../lib/fx'
 import { micProblem } from '../lib/audio'
-import { isLive, livePeak, onLive, startLive, stopLive } from '../lib/live'
+import { isLive, livePeak, onLive, startLive, stopLive, meterProblem } from '../lib/live'
 import { canPickOutput } from '../lib/input'
 import type { Channel, Devices } from '../lib/band'
 import type { Strip as StripSettings } from '../lib/strip'
 import { useWakeLock } from '../lib/wake'
-import { useBand, type Change } from './Band'
+import { useBand, type Change, useInputMeter } from './Band'
 import { Equalizer } from './Effects'
 import { Knob, Pick, Slider, Toggle, useFrame, useHeadphones, useStore } from './kit'
 
@@ -21,6 +21,8 @@ export function BandScreen() {
   const { data, set, say } = useStore()
   const hearing = useSyncExternalStore(onLive, isLive)
   useWakeLock(hearing)
+  useInputMeter(true)
+  const deaf = useSyncExternalStore(onLive, meterProblem)
   const [picked, setPicked] = useState('me')
 
   const me: Member = { id: 'me', name: data.player.trim() || 'You', you: true, fx: data.fx, level: data.monitor, strip: data.strip, input: data.input, output: data.output, locked: '', ...band.devices }
@@ -50,6 +52,7 @@ export function BandScreen() {
       </div>
       {phones.sheet}
       {hearing && <p className="hint">Use wired headphones, or it will squeal.</p>}
+      {deaf && !hearing && <p className="hint" role="status">{deaf}</p>}
       <div className="mixer" role="group" aria-label="Mixer">
         {all.map(m => <Channel key={m.id} m={m} picked={one.id === m.id} onPick={() => setPicked(m.id)} change={c => change(m, c)} sound={c => sound(m, c)} />)}
         <Main />
@@ -80,7 +83,7 @@ export function BandScreen() {
       <details className="help">
         <summary>What the mixer does</summary>
         <p className="hint">Each strip changes what that member hears on their own device. Sound isn’t sent between devices, and recordings are saved without these settings.</p>
-        <p className="hint">Peak meters move while a member has “Hear my instrument” on, or is being recorded.{canPickOutput() ? '' : ' This browser picks the output in the device’s own settings.'}</p>
+        <p className="hint">Your peak meter moves while this screen is open, so you can set the level before recording. A member’s meter moves once they let the leader record them.{canPickOutput() ? '' : ' This browser picks the output in the device’s own settings.'}</p>
       </details>
       </div>
     </section>

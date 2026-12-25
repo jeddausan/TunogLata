@@ -1,5 +1,5 @@
 /** The player's instrument, heard through their channel strip and the effects. One at a time, shared by every screen. */
-import { audio, openMic } from './audio'
+import { audio, openMic, micProblem, type Mic } from './audio'
 import { output } from './fx'
 import type { Strip } from './strip'
 import { feedbackGuard } from './feedback'
@@ -17,7 +17,28 @@ export const onFeedback = (f: () => void) => { howls.add(f); return () => { howl
 /** A take in progress is metered too, even when the player isn't listening to themselves. */
 let tape: AnalyserNode | null = null
 export const meterTake = (a: AnalyserNode | null) => { tape = a }
-export const isMetering = () => !!live || !!tape
+export const isTaping = () => !!tape
+export const isMetering = () => !!live || !!tape || !!idle
+/** The input opened only to move the peak meter: nothing is played back or kept. Shared by whoever wants it. */
+let idle: Mic | null = null, wanted = 0, opening = 0, problem = ''
+export const meterProblem = () => problem
+async function openIdle() {
+  const mine = ++opening
+  try {
+    const mic = await openMic()
+    if (mine !== opening || !wanted) return mic.close()
+    idle?.close(); idle = mic; problem = ''
+  } catch (e) { if (mine !== opening) return; problem = micProblem(e) }
+  tell()
+}
+function closeIdle() { opening++; idle?.close(); idle = null }
+/** Meters the input until the returned function is called. */
+export function watchInput() {
+  wanted++
+  if (!idle) void openIdle()
+  let done = false
+  return () => { if (!done) { done = true; if (!--wanted) closeIdle() } }
+}
 const loudest = (a: AnalyserNode, buf: Float32Array<ArrayBuffer>) => {
   a.getFloatTimeDomainData(buf)
   let m = 0
@@ -28,9 +49,10 @@ let taped: Float32Array<ArrayBuffer> | null = null
 /** Loudest recent sample in dB: after the strip while listening, or straight from the input while only recording. */
 export const livePeak = () => {
   if (live) return live.peak()
-  if (!tape) return -100
-  if (taped?.length !== tape.fftSize) taped = new Float32Array(tape.fftSize)
-  return loudest(tape, taped)
+  const a = tape ?? idle?.analyser
+  if (!a) return -100
+  if (taped?.length !== a.fftSize) taped = new Float32Array(a.fftSize)
+  return loudest(a, taped)
 }
 
 async function open(strip: Strip, level: number): Promise<void> {
@@ -71,4 +93,4 @@ export function stopLive() {
 }
 export function setStrip(strip: Strip, level: number) { now = { strip, level }; live?.set(strip, level) }
 /** Opens the input again, after a different one was chosen. */
-export function restartLive() { if (live && now) { const n = now; stopLive(); void open(n.strip, n.level).catch(() => tell()) } }
+export function restartLive() { if (wanted) { closeIdle(); void openIdle() } if (live && now) { const n = now; stopLive(); void open(n.strip, n.level).catch(() => tell()) } }
