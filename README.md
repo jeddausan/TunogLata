@@ -4,7 +4,7 @@ A practice toolkit for bass players and other musicians. It runs in the browser,
 
 | Screen | What it does |
 | --- | --- |
-| Home | Search, and every tool listed by what it is for |
+| Home | Tuner, metronome and practice at a glance, and every tool listed by what it is for. Search is on Home on a phone and in the top bar on a laptop (Ctrl K or ⌘K) |
 | Tuner | Live wave, 20 cent gauge, Auto Mode, mic gain, reference tones, custom tunings |
 | Metronome | Tempo ring, beat counter, divisions, swing, four sounds, setlist mode, speed trainer, silent bars |
 | Jam | Chords and scales with voicings and a progression builder, 16 or 32 step beat sequencer with finger drumming, backing tracks |

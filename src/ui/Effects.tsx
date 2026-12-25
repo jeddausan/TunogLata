@@ -36,11 +36,10 @@ export function Equalizer({ eq, onChange }: { eq: number[]; onChange: (eq: numbe
       <div className="eqbox"><svg ref={box} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Graphic EQ"
         onPointerDown={e => { const p = at(e), i = Math.max(0, Math.min(9, Math.round((p.x - 16) / ((W - 32) / 9)))); e.currentTarget.setPointerCapture(e.pointerId); setHold(i); put(i, db(p.y)) }}
         onPointerMove={e => { if (hold >= 0) put(hold, db(at(e).y)) }} onPointerUp={() => setHold(-1)} onPointerCancel={() => setHold(-1)}>
-        <defs><linearGradient id="eqline"><stop offset="0" stopColor="var(--clap)" /><stop offset=".5" stopColor="var(--ring)" /><stop offset="1" stopColor="var(--clap)" /></linearGradient>
-          <linearGradient id="eqfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--clap)" stopOpacity=".25" /><stop offset="1" stopColor="var(--ring)" stopOpacity="0" /></linearGradient></defs>
+        <defs><linearGradient id="eqfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--ring)" stopOpacity=".16" /><stop offset="1" stopColor="var(--ring)" stopOpacity="0" /></linearGradient></defs>
         <path className="mid" d={`M8 ${Y(0)}H${W - 8}`} />
         {BANDS.map((_, i) => <g key={i}><path className="rail" d={`M${X(i)} ${TOP}V${H - TOP}`} /><path className="stem" d={`M${X(i)} ${Y(eq[i])}V${H - TOP}`} /></g>)}
-        <path fill="url(#eqfill)" d={`${curve(eq, Y)} V${H - TOP} H${X(0)} Z`} /><path className="line" d={curve(eq, Y)} stroke="url(#eqline)" />
+        <path fill="url(#eqfill)" d={`${curve(eq, Y)} V${H - TOP} H${X(0)} Z`} /><path className="line" d={curve(eq, Y)} />
         {BANDS.map((f, i) => <circle key={f} cx={X(i)} cy={Y(eq[i])} r={hold === i ? 9 : 6} role="slider" tabIndex={0} aria-label={`${hz(f)} hertz`} aria-valuemin={-12} aria-valuemax={12} aria-valuenow={eq[i]}
           onKeyDown={e => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); put(i, eq[i] + d) } }} />)}
       </svg></div>

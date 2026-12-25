@@ -93,17 +93,17 @@ export function Backing() {
       <Stepper label="Tempo" unit=" bpm" value={b.bpm} min={40} max={240} step={2} onChange={bpm => change({ bpm })} />
       </div>
       <div className="col">
-      <h2>Band</h2>
+      <div className="block"><h2>Band</h2>
       <Toggle label="Drums" on={b.drums} onChange={drums => change({ drums })} />
       <Toggle label="Chords" on={b.keys} onChange={keys => change({ keys })} />
-      <Toggle label="Bass (turn off to play it yourself)" on={b.bass} onChange={bass => change({ bass })} />
-      {now && <><h2>Notes that fit {now.name}</h2>
-        <Neck key={String(data.lefty)} notes={tuning.notes} frets={12} lefty={data.lefty} onTap={() => {}} dot={m => { const d = (m - now.root + 120) % 12; return now.notes.includes(m % 12) ? { text: d ? DEGREES[d] : NOTE_NAMES[now.root], root: !d } : null }} /></>}
-      <h2>Ideas</h2>
-      <div className="chips">{IDEAS.map(([n, text]) => <button key={n} onClick={() => change({ text })}>{n}</button>)}</div>
-      <h2>Saved backing tracks</h2>
+      <Toggle label="Bass (turn off to play it yourself)" on={b.bass} onChange={bass => change({ bass })} /></div>
+      {now && <div className="block"><h2>Notes that fit {now.name}</h2>
+        <Neck key={String(data.lefty)} notes={tuning.notes} frets={12} lefty={data.lefty} onTap={() => {}} dot={m => { const d = (m - now.root + 120) % 12; return now.notes.includes(m % 12) ? { text: d ? DEGREES[d] : NOTE_NAMES[now.root], root: !d } : null }} /></div>}
+      <div className="block"><h2>Ideas</h2>
+      <div className="chips">{IDEAS.map(([n, text]) => <button key={n} onClick={() => change({ text })}>{n}</button>)}</div></div>
+      <div className="block"><h2>Saved backing tracks</h2>
       {data.backings.map(x => <div className="row" key={x.id}><button className="rowmain" onClick={() => { set({ backing: x.setup }); say(`Loaded ${x.name}`) }}><strong>{x.name}</strong><span>{x.setup.bpm} bpm, {STYLES.find(s => s.id === x.setup.style)!.name}</span></button><Delete what={x.name} onDelete={() => set(d => ({ backings: d.backings.filter(y => y.id !== x.id) }))} /></div>)}
-      <SaveAs label="Name this backing track" onSave={name => set(d => ({ backings: [...d.backings, { id: newId(), name, setup: d.backing }] }))} />
+      <SaveAs label="Name this backing track" onSave={name => set(d => ({ backings: [...d.backings, { id: newId(), name, setup: d.backing }] }))} /></div>
       </div>
     </section>
   )

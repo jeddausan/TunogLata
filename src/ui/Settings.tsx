@@ -71,7 +71,7 @@ export function Settings({ onClose, install }: { onClose: () => void; install: (
         <p>KLÉVO is using {sizeText(space.used)} on this device.</p>
         {space.kept ? <p>Protected: your browser won’t clear it to make space.</p>
           : <p>Not protected: your browser may clear it when space runs low. {standalone ? 'Use “Save file” on recordings you care about.' : 'Installing the app helps. On iPhone the installed app starts empty, so use “Save file” on your recordings first.'}</p>}</div>}
-      <div className="group about"><img src="./mark.png" alt="" width={56} /><strong>KLÉVO</strong><p>Developed by <b>Jed Dausan</b></p><p className="hint">Version {__VERSION__}</p></div>
+      <div className="group about"><img src="./mark.svg" alt="" width={56} /><strong>KLÉVO</strong><p>Developed by <b>Jed Dausan</b></p><p className="hint">Version {__VERSION__}</p></div>
     </Sheet>
   )
 }

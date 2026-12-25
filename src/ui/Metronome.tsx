@@ -89,20 +89,20 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
       <Stepper label="Beats in a bar" value={m.beats.length} min={1} max={16} onChange={n => setBeats(n > m.beats.length ? [...m.beats, 1] : m.beats.slice(0, n))} />
       </div>
       <div className="col">
-      <h2>Tempo division</h2>
+      <div className="block"><h2>Tempo division</h2>
       <Seg label="Tempo division" value={m.sub} options={SUBDIVISIONS.map(s => ({ ...s, name: SUB_NAMES[s.id], icon: <Notes n={s.offsets.length} /> }))} onChange={sub => change({ sub })} />
       <div className="two new">
         <Slider label="Volume" unit="%" value={Math.round(m.volume * 100)} onChange={v => change({ volume: v / 100 })} />
         <Slider label="Swing" unit="%" disabled={m.sub !== 'eighths' && m.sub !== 'sixteenths'} value={Math.round(m.swing * 100)} step={5} onChange={v => change({ swing: v / 100 })} />
       </div>
-      {m.sub !== 'eighths' && m.sub !== 'sixteenths' && <p className="hint">Swing works with eighth and sixteenth notes.</p>}
-      <h2>Accent sounds</h2>
+      {m.sub !== 'eighths' && m.sub !== 'sixteenths' && <p className="hint">Swing works with eighth and sixteenth notes.</p>}</div>
+      <div className="block"><h2>Accent sounds</h2>
       <div className="sounds" role="radiogroup" aria-label="Accent sounds">{SOUNDS.map(s => <button key={s.id} role="radio" aria-checked={m.sound === s.id} onClick={() => pickSound(s.id)}><Icon d={SOUND_ICONS[s.id]} />{s.name}</button>)}</div>
       {needsLoop() && <>
         <Toggle label="Keep playing in other apps" on={data.background} onChange={on => { set({ background: on }); if (ctl.playing) ctl.toggle() }} />
         {data.background && <p className="hint">Changing a setting starts the bar again.</p>}
-      </>}
-      <h2>Training</h2>
+      </>}</div>
+      <div className="block"><h2>Training</h2>
       <Toggle label="Speed trainer" on={m.trainer.on} onChange={on => change({ trainer: { ...m.trainer, on } })} />
       {m.trainer.on && <div className="inset">
         <Stepper label="Change by" unit=" bpm" value={m.trainer.step} min={1} max={20} onChange={step => change({ trainer: { ...m.trainer, step } })} />
@@ -114,10 +114,10 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
       {m.silent.on && <div className="inset">
         <Stepper label="Play" unit={m.silent.play === 1 ? ' bar' : ' bars'} value={m.silent.play} min={1} max={16} onChange={play => change({ silent: { ...m.silent, play } })} />
         <Stepper label="Then silent for" unit={m.silent.mute === 1 ? ' bar' : ' bars'} value={m.silent.mute} min={1} max={16} onChange={mute => change({ silent: { ...m.silent, mute } })} />
-      </div>}
-      <h2>Saved settings</h2>
+      </div>}</div>
+      <div className="block"><h2>Saved settings</h2>
       {data.presets.map(p => <div className="row" key={p.id}><button className="rowmain" onClick={() => { set({ metro: p.config }); say(`Loaded ${p.name}`) }}><strong>{p.name}</strong><span>{p.config.bpm} bpm, {p.config.meter === 'custom' ? `${p.config.beats.length} beats` : p.config.meter}</span></button><Delete what={p.name} onDelete={() => set(d => ({ presets: d.presets.filter(x => x.id !== p.id) }))} /></div>)}
-      <SaveAs label="Name these settings" onSave={name => set(d => ({ presets: [...d.presets, { id: newId(), name, config: d.metro }] }))} />
+      <SaveAs label="Name these settings" onSave={name => set(d => ({ presets: [...d.presets, { id: newId(), name, config: d.metro }] }))} /></div>
       </div>
       <div className="dock round-dock">
         <button className="card setmode" onClick={() => setChoosing(true)}><strong>Setlist Mode</strong><small>{list ? `${list.name} (${gig!.at + 1}/${songs.length})` : 'Choose a set'}</small></button>

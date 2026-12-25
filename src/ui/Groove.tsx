@@ -100,7 +100,7 @@ export function Groove() {
       {data.grooves.map(x => <div className="row" key={x.id}><button className="rowmain" onClick={() => { set({ groove: { bpm: x.bpm, root: x.root, data: x.data } }); setFrom(0); say(`Loaded ${x.name}`) }}><strong>{x.name}</strong><span>{x.bpm} bpm in {NOTE_NAMES[x.root]}</span></button><Delete what={x.name} onDelete={() => set(d => ({ grooves: d.grooves.filter(y => y.id !== x.id) }))} /></div>)}
       <SaveAs label="Name this groove" onSave={name => set(d => ({ grooves: [...d.grooves, { id: newId(), name, ...d.groove }] }))} />
       <div className="dock transport2">
-        <button className="play teal" aria-label="Play" disabled={playing} onClick={play}><Icon d={PLAY} /></button>
+        <button className="play" aria-label="Play" disabled={playing} onClick={play}><Icon d={PLAY} /></button>
         <button className="round" aria-label="Pause" disabled={!playing} onClick={() => { stop(); release(stop) }}><Icon d="M8 6v12M16 6v12" /></button>
         <button className="round recdot" aria-label="Record pads" aria-pressed={rec} onClick={() => { if (!playing) play(); setRec(!rec) }}><i /></button>
         <span className="gap" />

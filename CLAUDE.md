@@ -20,15 +20,17 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 
 ## Design rules
 
-- Dark only, no cream look. Main accent orange `#FF5625`, font Inter. Keep the UI compact and the header fixed.
-- Deep navy surfaces with the logo's orange `#FF592D`, purple `#832FC3` and teal `#0EEED6`; no colour sweeps or glows (the logo is the only multicolour thing). Orange is for actions and switched-on things; the chosen tab is raised grey with an orange underline. Buttons on cards are a shade lighter than the card.
+- The look follows the laptop picture Jed sent (December 2026): near-black navy page, slate-navy cards with a thin border, blue and orange each with one job. Dark only, no cream look, font Inter. Keep the UI compact and the header fixed.
+- Blue (`--blue`) is where you are and what is chosen: the current tool, tab, accented beat, daily goal. Orange (`--main`, default `#FF7A4F`) is what acts, plays or is switched on. Settings changes only the orange, never the blue. No colour sweeps or glows. Buttons on cards are a shade lighter than the card.
+- The logo (`public/mark.svg`) is redrawn from the same picture: a light gray pick with a guitar. The app icons and `public/launch/` pictures are drawn from it, so change them together.
+- Laptop: search is in the top bar (Ctrl K or ⌘K, `TopSearch` in `src/ui/Finder.tsx`) and Settings is also at the bottom of the side menu. Phone: search is on Home.
 - Spacing: only 8, 16 and 24px. 8px inside a group, 24px between groups. One margin for everything. Equal padding on every side of a card. 8px between buttons.
 - Cards and buttons in one group are the same size (Jed's rule): equal heights in a row, equal widths, 8px corners. Only pop-ups have 16px corners.
 - Buttons need a 48px touch area. Most are drawn 40px tall with an invisible 4px extension, because the first version looked too big on a phone.
 - Animation: always ease-out, never linear. 200 to 300ms. List items appear a few milliseconds apart. Buttons press to 0.96 and spring back. Menus open from the button tapped.
 - Wide screens (960px and up, at least 560px tall): the tools are a side menu and screens marked `split` show two `.col` columns. Below that, the phone layout; check both.
 - `tests/spacing.test.ts` checks many of these rules.
-- No generic AI-template looks (Jed's standard): every element has a job; lists and hairlines before cards; no decoration, stats or motion that do nothing. The background is a quiet navy shade, not flat and without coloured glows.
+- No generic AI-template looks (Jed's standard): every element has a job; each section is one card (`.block`), not boxes inside boxes; no decoration, stats or motion that do nothing. The background is a quiet navy shade, not flat (phone and laptop) and without coloured glows.
 - The phone's bottom bar holds at most five tools (Jed's rule): Home, Tuner, Metronome, Band, Songs. Jam and Practice are reached from Home; the laptop side menu lists all seven.
 - Simple words in the UI, and errors that say what to do next.
 

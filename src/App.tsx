@@ -9,12 +9,13 @@ import { needsLoop, startLoop } from './lib/background'
 import { release, startMetronome, takeOver, type Metronome as Engine } from './lib/audio'
 import { dayKey } from './lib/practice'
 import { useWakeLock } from './lib/wake'
-import { Seg, StoreContext, type Store } from './ui/kit'
+import { Icon, Seg, StoreContext, type Store } from './ui/kit'
 import { Tuner } from './ui/Tuner'
 import { Metronome } from './ui/Metronome'
 import { Detector } from './ui/Detector'
 import { BassTab } from './ui/BassTab'
 import { Home } from './ui/Home'
+import { TopSearch } from './ui/Finder'
 import { Fretboard } from './ui/Fretboard'
 import { Groove } from './ui/Groove'
 import { Backing } from './ui/Backing'
@@ -172,12 +173,12 @@ export function App() {
   return (
     <StoreContext.Provider value={{ data, set, peek, say, go, open }}>
     <BandProvider click={click}>
-      <header className="top"><img className="logo" src="./mark-head.png" alt="" /><h1>KL<span>ÉVO</span></h1>{ticking && page !== 'metronome' && page !== 'home' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}<BandChip onOpen={() => go('band')} />{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round" aria-label="Effects and EQ" aria-pressed={page === 'fx'} onClick={() => go('fx')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" /></svg></button><button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg></button></header>
+      <header className="top"><img className="logo" src="./mark.svg" alt="" /><h1>KL<span>ÉVO</span></h1><TopSearch />{ticking && page !== 'metronome' && page !== 'home' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}<BandChip onOpen={() => go('band')} />{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round audio" aria-label="Audio: effects and EQ" aria-pressed={page === 'fx'} onClick={() => go('fx')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" /></svg><span>Audio</span></button><button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg></button></header>
       <main>
-        {!kept && <div className="error notice" role="alert"><p>Your changes aren’t being saved. This device may be out of space. Keep KLÉVO open and free some space, or save a backup file now.</p>
+        {!kept && <div className="error notice" role="alert"><Icon d="M12 4l9 16H3zM12 10v4M12 17v.5" /><p>Your changes aren’t being saved. This device may be out of space. Keep KLÉVO open and free some space, or save a backup file now.</p>
           <div className="btns"><button onClick={() => void saveBackup(ref.current)}>Save a backup</button></div></div>}
-        {hurt && <div className="error notice" role="alert"><p>{hurt.copy ? 'Your saved data was damaged, so KLÉVO opened your last good copy. Your newest changes may be missing.' : 'Your saved data was damaged and couldn’t be opened. If you have a backup file, restore it in Settings.'}</p>
-          <div className="btns"><button onClick={() => void saveFile('klevo-damaged-data.txt', new Blob([hurt.text], { type: 'text/plain' }))}>Save the damaged data</button><button onClick={() => setHurt(null)}>Close</button></div></div>}
+        {hurt && <div className="error notice" role="alert"><Icon d="M12 4l9 16H3zM12 10v4M12 17v.5" /><p>{hurt.copy ? 'Your saved data was damaged, so KLÉVO opened your last good copy. Your newest changes may be missing.' : 'Your saved data was damaged and couldn’t be opened. If you have a backup file, restore it now.'}</p>
+          <div className="btns"><button onClick={() => void saveFile('klevo-damaged-data.txt', new Blob([hurt.text], { type: 'text/plain' }))}>Save the damaged data</button>{!hurt.copy && <button onClick={() => setSettings(true)}>Restore a backup</button>}<button onClick={() => setHurt(null)}>Close</button></div></div>}
         {page !== 'home' && <h2 className="pagetitle">{here.id === 'fx' ? 'Effects and EQ' : here.name}</h2>}
         {here.subs && <div className="subnav"><Seg label={here.name} value={sub} options={here.subs} onChange={s => go(`${page}/${s}`)} /></div>}
         {page === 'home' && <Home metro={ctl} timer={timer} />}
@@ -198,7 +199,7 @@ export function App() {
         {sub === 'exercises' && <Exercises />}
         {sub === 'games' && <Games />}
       </main>
-      <nav aria-label="Tools">{NAV.filter(n => !n.hidden).map(n => <button key={n.id} className={ON_HOME.includes(n.id) ? 'extra' : n.id === 'home' && ON_HOME.includes(page) ? 'standin' : undefined} aria-current={n.id === (here.hidden ? 'home' : page) ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}</nav>
+      <nav aria-label="Tools">{NAV.filter(n => !n.hidden).map(n => <button key={n.id} className={ON_HOME.includes(n.id) ? 'extra' : n.id === 'home' && ON_HOME.includes(page) ? 'standin' : undefined} aria-current={n.id === (here.hidden ? 'home' : page) ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}<button className="extra last" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg><span>Settings</span></button></nav>
       {settings && <Settings onClose={() => setSettings(false)} install={install ? () => { void install.prompt(); setInstall(null) } : null} />}
       {msg && <div className={msg.undo ? 'toast undo' : 'toast'} role="status"><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null) }}>Undo</button>}</div>}
     </BandProvider>
