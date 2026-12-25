@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { audio, audioMode, capture, makeTicker, micProblem, openMic, playClick, release, takeOver, type Capture, type Mic } from '../lib/audio'
 import { impulse, output } from '../lib/fx'
-import { KINDS, isBandTake, loudness, overdub, picture, stamp, type Kind, type Project, type Track } from '../lib/multi'
+import { KINDS, isBandTake, loudness, overdub, picture, redoPlan, stamp, type Kind, type Project, type Track } from '../lib/multi'
 import { projects, readyProjects, saveFile, takes, type Take } from '../lib/files'
 import { loud, wav } from '../lib/shift'
-import { evened, level as levelAll, loudMix, presence, squeeze, type Clip } from '../lib/edit'
+import { EARLY, barOf } from '../lib/countin'
+import { evened, level as levelAll, loudMix, matched, presence, squeeze, type Clip } from '../lib/edit'
 import { Editor, type Range } from './Editor'
 import { newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
@@ -39,9 +40,9 @@ function shape(c: BaseAudioContext, t: Track, out: AudioNode, fx: ReturnType<typ
 }
 /** Seconds that reverb and echo ring on after the last note. */
 const ring = (tracks: Track[]) => (tracks.some(t => t.reverb || t.echo) ? 2.5 : 0)
-interface Run { until?: number; tones: Map<string, ReturnType<typeof shape>>; t0: number; from: number; sources: AudioBufferSourceNode[]; gains: Map<string, GainNode>; master: GainNode; stopClick: () => void; mic?: Mic; cap?: Capture; armed?: string; count: number }
+interface Run { until?: number; tones: Map<string, ReturnType<typeof shape>>; t0: number; from: number; sources: AudioBufferSourceNode[]; gains: Map<string, GainNode>; master: GainNode; stopClick: () => void; mic?: Mic; cap?: Capture; armed?: string; /** The part being redone. */ punch?: Range; count: number }
 
-/** The recorder. With `band`, it plays back and mixes the band's takes instead of recording. */
+/** The recorder. With `band`, it plays back and mixes the band's takes, and records only to redo a part. */
 export function Studio({ band = false }: { band?: boolean }) {
   const { data, set, say } = useStore()
   const [p, setP] = useState<Project | null>(null)
@@ -107,18 +108,21 @@ export function Studio({ band = false }: { band?: boolean }) {
     for (const t of x.tracks) {
       const b = sound.current.get(t.id)
       const g = c.createGain(); g.gain.value = loudness(t, x.tracks); const tone = shape(c, t, master, fx); g.connect(tone.into); gains.set(t.id, g); tones.set(t.id, tone)
-      // The track being recorded stays quiet, so you never hear the old take under the new one.
-      if (!b || t.id === extra.armed || t.start + b.duration <= from) continue
-      const s = c.createBufferSource(); s.buffer = b; s.connect(g)
+      // The track being recorded stays quiet, so you never hear the old take under the new one. Before a part to redo, it plays.
+      const mute = t.id === extra.armed
+      if (!b || (mute && !extra.punch) || t.start + b.duration <= from) continue
+      const s = c.createBufferSource(), cut = c.createGain(); s.buffer = b; s.connect(cut).connect(g)
+      if (mute) { const at = t0 + extra.punch!.from - from; cut.gain.setValueAtTime(1, Math.max(0, at - 0.01)); cut.gain.linearRampToValueAtTime(0, at) }
       s.start(t0 + Math.max(0, t.start - from), Math.max(0, from - t.start)); sources.push(s)
     }
     // The click follows the project from its very start, so every take shares one beat.
     let next = -1
+    const late = band ? EARLY : 0 // where a band take has its first beat
     const tick = () => {
       const { metro: m, click } = live.current, beat = 60 / m.bpm
       if (next < 0) next = Math.ceil((from - count) / beat - 1e-6)
-      while (t0 + next * beat - from < c.currentTime + 0.15) {
-        const at = t0 + next * beat - from, inCount = next * beat < from - 1e-6
+      while (t0 + next * beat + late - from < c.currentTime + 0.15) {
+        const at = t0 + next * beat + late - from, inCount = next * beat < from - 1e-6
         if ((click || inCount) && at > c.currentTime) playClick(c, c.destination, { time: at, level: m.beats[((next % m.beats.length) + m.beats.length) % m.beats.length] || 1, sub: 0, silent: false }, m.sound)
         next++
       }
@@ -150,45 +154,61 @@ export function Studio({ band = false }: { band?: boolean }) {
     const from = pos >= length - 0.05 ? 0 : pos
     begin(from, 0, {}); setPos(from); setState('play')
   }
-  /** What has been recorded so far, laid into its track. */
-  const taken = () => {
+  /** What has been recorded so far, laid into its track. A redo that is cut short by leaving goes into a muted track of its own (`aside`), so the old part isn't lost. */
+  const taken = (aside = false) => {
     const r = run.current, now = live.current.p
     if (!r?.cap || !r.armed || !now) return null
     const delay = (data.delay ?? 120) / 1000, rate = r.cap.rate, end = r.cap.until(), id = r.armed
     // What you played reached the app a little late, so it is moved back by the measured delay.
-    const x = end > r.t0 + delay ? r.cap.read(r.t0 + delay, end) : new Float32Array(0)
+    const start = r.punch?.from ?? r.from, a = r.t0 + start - r.from + delay, z = r.punch ? Math.min(end, a + r.punch.to - start) : end
+    const x = z > a ? r.cap.read(a, z) : new Float32Array(0)
     const t = now.tracks.find(t => t.id === id), old = sound.current.get(id)
     if (!t || x.length < rate * 0.2) return null
     const same = old && old.sampleRate === rate ? { start: t.start, x: old.getChannelData(0) } : null
-    const res = overdub(same, { start: r.from, x: loud(x) }, rate)
-    return { id, rate, x: res.x, from: r.from, project: { ...now, tracks: now.tracks.map(t => (t.id === id ? { ...t, start: res.start, blob: wav([res.x], rate, 24) } : t)) } }
+    if (r.punch && !x.some(v => Math.abs(v) >= 0.005)) return null
+    if (r.punch && aside) {
+      const extra: Track = { ...t, id: newId(), name: `${t.name.slice(0, 32)} (redo)`, mute: true, solo: false, start, blob: wav([loud(x)], rate, 24) }
+      return { id: extra.id, rate, x: loud(x), from: start, project: { ...now, tracks: [...now.tracks, extra] } }
+    }
+    const res = overdub(same, { start, x: r.punch && same ? matched(same.x, x, Math.round((start - same.start) * rate), rate) : loud(x) }, rate)
+    return { id, rate, x: res.x, from: start, project: { ...now, tracks: now.tracks.map(t => (t.id === id ? { ...t, start: res.start, blob: wav([res.x], rate, 24) } : t)) } }
   }
   const finish = (left = false) => {
     if (!run.current) return
-    const got = taken()
+    const redo = run.current.punch, got = taken(left)
     halt(); release(leave)
-    if (!got) return
+    if (!got) { if (redo && !left) { setPos(redo.from); setError('Nothing was recorded, so the old part was kept. Check your microphone and try again.') } return }
+    if (redo && !left) remember()
     const b = audio().createBuffer(1, got.x.length, got.rate)
     b.copyToChannel(got.x as Float32Array<ArrayBuffer>, 0); sound.current.set(got.id, b); setLoaded(n => n + 1)
     // Written now, not on the next draw: this screen may be closing.
     keep.current = live.current.p = got.project; setP(got.project); setPos(got.from); flush()
-    if (left) say('Recording stopped and saved in Recorder')
+    if (left) say(redo ? 'Your unfinished redo is saved as a muted track' : 'Recording stopped and saved in Recorder')
+    else if (redo) say('Part replaced. Undo brings the old one back.')
   }
   // The phone or browser may close the app without another word, so what is recorded so far is saved while it goes on.
-  soFar.current = () => { const got = taken(); if (got) store(got.project).catch(() => {}) }
+  soFar.current = () => { const got = taken(true); if (got) store(got.project).catch(() => {}) }
   finishing.current = () => finish(true)
   const record = async () => {
     if (state === 'record') return finish()
     if (state === 'busy' || !p) return
     let id = p.tracks.some(t => t.id === arm) ? arm : p.tracks[0]?.id
     if (!id) { const t = make('bass'); edit(x => ({ ...x, tracks: [t] })); live.current.p = { ...p, tracks: [t] }; id = t.id }
-    setArm(id); takeOver(leave); halt(); setError(''); setState('busy')
+    setArm(id); await listen(pos, click ? barOf(data.metro) : 0, { armed: id })
+  }
+  const listen = async (from: number, count: number, extra: Partial<Run>) => {
+    takeOver(leave); halt(); setError(''); setState('busy')
     try {
       const mic = await openMic(), cap = await capture(mic)
       if (!alive.current) { cap.close(); mic.close(); return }
-      const m = data.metro, count = click ? (m.beats.length * 60) / m.bpm : 0
-      begin(pos, count, { mic, cap, armed: id }); setState('record')
+      begin(from, count, { mic, cap, ...extra }); setPos(from - count); setState('record')
     } catch (e) { setState('idle'); setError(micProblem(e)) }
+  }
+  /** Plays up to the chosen part, records over only that part, then stops. */
+  const redo = (id: string, part: Range) => {
+    if (state === 'record' || state === 'busy') return
+    const plan = redoPlan(part.from, barOf(data.metro))
+    void listen(plan.start, plan.count, { armed: id, punch: part })
   }
   useFrame(state === 'play' || state === 'record', () => {
     const r = run.current
@@ -199,7 +219,8 @@ export function Studio({ band = false }: { band?: boolean }) {
       r.mic.analyser.getFloatTimeDomainData(small.current)
       let m = 0; for (const v of small.current) m = Math.max(m, Math.abs(v))
       setLevel(l => Math.max(m, l * 0.9))
-      if (t > LIMIT) finish()
+      const part = r.punch
+      if (part ? r.cap!.until() >= r.t0 + part.to - r.from + (data.delay ?? 120) / 1000 : t > LIMIT) finish()
     } else if (t >= (r.until ?? length + ring(live.current.p!.tracks))) { const end = r.until ? r.from : 0; halt(); release(leave); setPos(end) }
   })
   const pause = () => { if (state === 'record') finish(); else if (state === 'play') { const t = pos; halt(); release(leave); setPos(t) } }
@@ -210,8 +231,9 @@ export function Studio({ band = false }: { band?: boolean }) {
     halt(); takeOver(leave); audioMode('playback'); setError('')
     begin(from, 0, { until: to }); setPos(from); setState('play')
   }
+  const lastTweak = useRef('')
   /** Keeps what was there, so the change can be taken back. */
-  const remember = () => { history.current = [...history.current.slice(-9), { tracks: live.current.p!.tracks, sound: new Map(sound.current) }] }
+  const remember = () => { lastTweak.current = ''; history.current = [...history.current.slice(-9), { tracks: live.current.p!.tracks, sound: new Map(sound.current) }] }
   const reshape = (ids: string[], f: (c: Clip, rate: number) => Clip | null, trim?: number) => {
     halt(); release(leave); remember()
     const next = live.current.p!.tracks.map(t => {
@@ -227,7 +249,6 @@ export function Studio({ band = false }: { band?: boolean }) {
     if (trim !== undefined) setRange({ from: 0, to: 1e9 })
   }
   /** Sliders report many steps, so a run of changes to one setting is one thing to undo. */
-  const lastTweak = useRef('')
   const tweak = (ids: string[], c: Partial<Track>) => {
     const what = ids.join() + Object.keys(c).join()
     if (lastTweak.current !== what) { remember(); lastTweak.current = what }
@@ -277,7 +298,8 @@ export function Studio({ band = false }: { band?: boolean }) {
     return async () => { await projects.put(gone); await relist(); if (alive.current) void open(gone) }
   }
   if (!p) return <section className="page wide">{none ? <p className="hint">No band recordings yet. In Mixer, start a band and tap Record everyone.</p> : <p className="hint">Opening your project…</p>}</section>
-  const busy = state === 'record' || state === 'busy'
+  const busy = state === 'record' || state === 'busy', part = run.current?.punch
+  const status = state === 'busy' ? 'Opening the microphone…' : state !== 'record' || !part ? '' : pos < part.from ? `Get ready. Recording starts in ${Math.ceil(part.from - pos)}.` : 'Recording now. It stops by itself.'
   return (
     <section className="page wide">
       <div className="card head3">
@@ -294,7 +316,7 @@ export function Studio({ band = false }: { band?: boolean }) {
             {!band && <button className="arm" aria-pressed={arm === t.id} aria-label={`Record on ${t.name}`} disabled={busy} onClick={() => setArm(t.id)}><i /></button>}</div>
           <button className="lane" aria-label={`Move to a place in ${t.name}`} disabled={busy} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); seek(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total) }}>
             {b ? picture(b.getChannelData(0), t.start, b.sampleRate, total).map((v, i) => <i key={i} style={{ height: `${Math.max(4, v * 100)}%`, opacity: v ? 1 : 0.35 }} />) : <span>{hot ? '' : !band && arm === t.id ? 'Ready to record here' : 'Empty'}</span>}
-            {hot && <em style={{ left: `${(Math.max(0, run.current!.from) / total) * 100}%`, width: `${(Math.max(0, pos - run.current!.from) / total) * 100}%`, opacity: 0.35 + Math.min(0.6, level) }} />}
+            {hot && <em style={{ left: `${((part ?? run.current!).from / total) * 100}%`, width: `${(Math.max(0, pos - (part ?? run.current!).from) / total) * 100}%`, opacity: 0.35 + Math.min(0.6, level) }} />}
             {editing && <u style={{ left: `${(Math.min(range.from, length) / total) * 100}%`, width: `${(Math.max(0, Math.min(range.to, length) - range.from) / total) * 100}%` }} />}
             <b style={{ left: `${(Math.max(0, pos) / total) * 100}%` }} />
           </button>
@@ -302,7 +324,7 @@ export function Studio({ band = false }: { band?: boolean }) {
         </div>
       })}
       <div className="btns new"><button onClick={() => { projects.all().then(l => setAll(l.filter(mine))).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || (!length && !editing)} aria-pressed={editing} onClick={() => setEditing(!editing)}>Edit</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button><button disabled={busy || !length} onClick={() => void mixdown(true)}>Final mix</button>{!band && <button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button>}</div>
-      {editing && length > 0 && <Editor tracks={p.tracks} length={length} range={range} onRange={setRange} onSound={reshape} onTrack={tweak} onPlay={playPart} onUndo={history.current.length ? undo : null} />}
+      {editing && length > 0 && <Editor tracks={p.tracks} length={length} range={range} onRange={setRange} onSound={reshape} onTrack={tweak} onPlay={playPart} onUndo={history.current.length ? undo : null} onRedo={redo} busy={busy} status={status} />}
       <p className="hint">{band ? 'Tap the name above to open another take.' : `${data.delay === null ? 'Tracks line up best after the sound delay check in Practice, Exercises. ' : ''}Use headphones, so the other tracks stay out of the new one.`}</p>
       {list.length > 0 && <h2>Mixes and takes</h2>}
       {list.map(t => <div className="card" key={t.id}>
@@ -313,7 +335,7 @@ export function Studio({ band = false }: { band?: boolean }) {
           <Delete what={t.name} onDelete={async () => { await takes.remove(t.id); if (url?.id === t.id) setUrl(null); void refresh(); return () => takes.put(t).then(refresh) }} /></div>
       </div>)}
       <div className={band ? 'dock transport2 listen' : 'dock transport2'}>
-        {!band && <button className={state === 'record' ? 'play rec live' : 'play rec'} aria-label={state === 'record' ? 'Stop recording' : 'Record'} disabled={state === 'busy'} onClick={() => void record()}><i /></button>}
+        {(!band || state === 'record') && <button className={state === 'record' ? 'play rec live' : 'play rec'} aria-label={state === 'record' ? 'Stop recording' : 'Record'} disabled={state === 'busy'} onClick={() => void record()}><i /></button>}
         <button className="round" aria-label="Play" disabled={!length || state !== 'idle'} onClick={play}><Icon d={PLAY} /></button>
         <button className="round" aria-label="Pause" disabled={state !== 'play' && state !== 'record'} onClick={pause}><Icon d="M8 6v12M16 6v12" /></button>
         <button className="round" aria-label="Back to start" disabled={state === 'record'} onClick={() => seek(0)}><Icon d="M12 6v12l-8-6zM20 6v12l-8-6z" /></button>

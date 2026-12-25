@@ -24,11 +24,14 @@ export function overdub(old: { start: number; x: Float32Array } | null, take: { 
   const end = Math.max(at(old.start) + old.x.length, at(take.start) + take.x.length)
   const x = new Float32Array(end)
   x.set(old.x, at(old.start)); x.set(take.x, at(take.start))
-  // A few milliseconds of fade at each join, so there is no click.
-  const n = Math.round(rate * 0.004), a = at(take.start), z = a + take.x.length
-  for (const [edge, dir] of [[a, 1], [z, -1]]) for (let i = 0; i < n; i++) { const k = edge + (dir > 0 ? i : -1 - i); if (k > 0 && k < end) x[k] *= i / n }
+  // At each join the old sound fades into the new over a few milliseconds, so there is no click and no gap.
+  const n = Math.round(rate * 0.004), a = at(take.start), z = a + take.x.length, was = (k: number) => old.x[k - at(old.start)] ?? 0
+  for (const [edge, dir] of [[a, 1], [z, -1]]) for (let i = 0; i < n; i++) { const k = edge + (dir > 0 ? i : -1 - i); if (k > 0 && k < end - 1) x[k] = (x[k] * i + was(k) * (n - i)) / n }
   return { start, x }
 }
+
+/** Where to start playing before redoing the part at `from`: three seconds before it, or a counted bar when there is hardly any music to follow. */
+export const redoPlan = (from: number, bar: number) => (from >= 2 ? { start: Math.max(0, from - 3), count: 0 } : { start: 0, count: bar })
 
 /** Peak heights (0 to 1) of a track across the whole project. */
 export function picture(x: Float32Array, start: number, rate: number, total: number, bars = 72): number[] {

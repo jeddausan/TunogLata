@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { LiveHarmony, alternatives, chordName, chordNotes, fits, keyName, likelyChords, sameNotes, scaleOf, spell, type Key } from '../lib/harmony'
 import { clampBpm } from '../lib/rhythm'
 import { readSong } from '../lib/songkey'
-import { micProblem, openMic, release, takeOver, type Mic } from '../lib/audio'
+import { audio, capture, micProblem, openMic, release, takeOver, type Capture, type Mic } from '../lib/audio'
+import { heardKey, heardSheet, heardTempo, type Heard } from '../lib/heard'
+import { newId } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
 import { useFrame, useStore } from './kit'
 
@@ -22,15 +24,21 @@ export function Detector() {
   const buf = useRef(new Float32Array(16384))
   const last = useRef({ t: 0, chord: -1, since: 0 })
   const alive = useRef(true)
+  // For the songbook: every chord with how long it held, and the last 40 seconds of sound to find the tempo in.
+  const log = useRef<Heard[]>([]), cap = useRef<Capture | null>(null), sound = useRef<{ x: Float32Array; rate: number } | null>(null), saved = useRef('')
+  const hold = useRef(() => { const c = cap.current; if (c?.until()) sound.current = { x: c.read(Math.max(from.current, c.until() - 40), c.until()), rate: c.rate } }).current
+  const from = useRef(0)
   useWakeLock(!!mic)
-  const stop = useRef(() => { ref.current?.close(); ref.current = null; setMic(null); setChord(-1) }).current
+  const stop = useRef(() => { hold(); cap.current?.close(); cap.current = null; ref.current?.close(); ref.current = null; setMic(null); setChord(-1) }).current
   useEffect(() => { alive.current = true; return () => { alive.current = false; stop(); release(stop) } }, [stop])
-  const reset = () => { live.current = new LiveHarmony(12 * Math.log2(data.a4 / 440)); setKeys(null); setPast([]); setChord(-1); last.current = { t: 0, chord: -1, since: 0 } }
+  const reset = () => { live.current = new LiveHarmony(12 * Math.log2(data.a4 / 440)); setKeys(null); setPast([]); setChord(-1); last.current = { t: 0, chord: -1, since: 0 }; log.current = []; sound.current = null; saved.current = ''; from.current = audio().currentTime }
 
   const start = async () => {
     if (mic) return stop()
     setError(''); takeOver(stop)
-    try { const m = await openMic(); if (!alive.current) return m.close(); if (!past.length) reset(); last.current.t = 0; ref.current = m; setMic(m) } catch (e) { setError(micProblem(e)) }
+    try { const m = await openMic(); if (!alive.current) return m.close(); if (!past.length) reset(); last.current.t = 0; ref.current = m; setMic(m); from.current = audio().currentTime
+      // Only the tempo needs this, so listening goes on without it.
+      const c = await capture(m).catch(() => null); if (ref.current === m) cap.current = c; else c?.close() } catch (e) { setError(micProblem(e)) }
   }
   useFrame(!!mic, () => {
     const now = performance.now(), l = last.current
@@ -41,12 +49,28 @@ export function Detector() {
     live.current.push(buf.current, mic!.rate, dt)
     const c = live.current.chord
     if (c !== l.chord) { l.chord = c; l.since = now }
+    const held = log.current[log.current.length - 1]
+    if (c >= 0 && held?.chord === c) held.secs += dt
+    if (cap.current) cap.current.drop(cap.current.until() - 45)
     // Show a chord once it has held briefly, so passing blips never appear.
-    if (now - l.since >= 250 && c !== chord) { setChord(c); if (c >= 0) setPast(p => (p[p.length - 1] === c ? p : [...p.slice(-15), c])) }
+    if (now - l.since >= 250 && c !== chord) { setChord(c); if (c >= 0) { if (held?.chord !== c && log.current.length < 1000) log.current.push({ chord: c, secs: (now - l.since) / 1000 }); setPast(p => (p[p.length - 1] === c ? p : [...p.slice(-15), c])) } }
     const k = live.current.key()
     if (k) { const next = [k[0], ...alternatives(k)]; if (!keys || next.some((x, i) => keyName(x) !== keyName(keys[i]))) setKeys(next) }
   })
   const heard = keys?.[0] ?? null, key = song?.key ?? heard
+
+  const save = () => {
+    // The listed key is the better guess unless the music clearly uses other notes.
+    const k = song?.key && (!heard || sameNotes(song.key, heard)) ? song.key : heard
+    if (!log.current.some(h => h.secs >= 0.6)) return say('Listen a little longer first, so the chords are clear.')
+    hold()
+    const d = new Date(), bpm = song?.bpm ?? (sound.current ? heardTempo(sound.current.x, sound.current.rate) : 0), body = heardSheet(log.current, k), key = heardKey(k)
+    if (saved.current) { const id = saved.current; set(d => ({ songs: d.songs.map(s => (s.id === id ? { ...s, bpm: bpm || s.bpm, key, body } : s)) })); return say('Updated in Songs, Songbook') }
+    const id = saved.current = newId()
+    const title = (song?.title ?? `Heard ${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`).slice(0, 80)
+    set(x => ({ songs: [...x.songs, { id, title, artist: song?.artist.slice(0, 80) ?? '', bpm, shift: 0, key, body }] }))
+    say('Saved in Songs, Songbook')
+  }
 
   return (
     <section className="page">
@@ -71,7 +95,8 @@ export function Detector() {
         <strong className={heard ? '' : 'none'}>{heard ? keyName(heard) : '–'}</strong>
         {heard ? <><ScaleNotes k={heard} /><p>Could also be {keys!.slice(1).map(keyName).join(' or ')}.</p></> : <p>Needs about 5 seconds of music. It gets surer the longer it listens.</p>}
       </div>
-      {past.length > 0 && <><h2>Chords heard</h2><div className="chips static">{past.map((c, i) => <span key={i}>{chordName(c, key)}</span>)}</div></>}
+      {past.length > 0 && <><h2>Chords heard</h2><div className="chips static">{past.map((c, i) => <span key={i}>{chordName(c, key)}</span>)}</div>
+        <button className="big alt" onClick={save}>Save to songbook</button></>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dock"><button className={mic ? 'big live' : 'big'} onClick={start}>{mic ? 'Stop listening' : 'Listen with the microphone'}</button></div>
       {past.length > 0 && <button className="quiet" onClick={reset}>Start over with a new song</button>}

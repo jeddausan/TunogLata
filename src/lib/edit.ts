@@ -82,6 +82,15 @@ export function presence(x: Float32Array, rate: number): number {
   const top = parts.reduce((m, v) => Math.max(m, v), 0), played = parts.filter(v => v > Math.max(0.003, top * 0.1))
   return played.length ? played.reduce((a, b) => a + b, 0) / played.length : 0
 }
+/** Brings a redone part to the loudness of what it replaces, or of the whole take if that part was silent. `at` is where it goes in `old`, in samples. */
+export function matched(old: Float32Array, take: Float32Array, at: number, rate: number): Float32Array {
+  const mine = presence(take, rate), want = presence(old.subarray(Math.max(0, at), Math.max(0, at + take.length)), rate) || presence(old, rate)
+  if (!mine || !want) return take
+  let peak = 0
+  for (const v of take) peak = Math.max(peak, Math.abs(v))
+  const g = Math.min(8, want / mine, 0.99 / peak)
+  return take.map(v => v * g)
+}
 /** Track volumes that make every track about as loud as the others. A silent track is left alone. */
 export function evened(levels: number[]): number[] {
   const heard = levels.filter(l => l > 0), quietest = Math.min(...heard)

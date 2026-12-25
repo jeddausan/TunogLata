@@ -5,6 +5,7 @@ import { micProblem } from '../lib/audio'
 import { isLive, livePeak, onLive, startLive, stopLive, meterProblem } from '../lib/live'
 import { canPickOutput } from '../lib/input'
 import type { Channel, Devices } from '../lib/band'
+import type { BandCount } from '../lib/countin'
 import { autoGain, type Strip as StripSettings } from '../lib/strip'
 import { newId, type Mix } from '../lib/store'
 import { useWakeLock } from '../lib/wake'
@@ -253,13 +254,19 @@ function Main() {
 
 function Recording() {
   const band = useBand()
+  const { data, set } = useStore()
   const list = Object.values(band.players)
   const out = list.filter(p => !p.record).map(p => p.name || 'A member')
   return (
     <div className="block">
+      {band.recording ? <p role="status">{band.counted ? `Get ready: ${band.counted}` : 'Recording everyone now.'}</p>
+        : band.waiting === null && <Pick label="Before recording" value={data.bandCount} onChange={v => set({ bandCount: v as BandCount })}>
+          <option value="off">No count-in</option><option value="in">Count-in</option><option value="all">Count-in and click</option>
+        </Pick>}
       {band.waiting !== null
         ? <><p role="status">Getting the tracks from {band.waiting || 'the others'}…</p><button onClick={band.saveNow}>Save what has arrived</button></>
-        : <button className={band.recording ? 'big live' : 'big'} onClick={band.record}>{band.recording ? 'Stop recording' : 'Record everyone'}</button>}
+        : <button className={band.recording ? 'big live' : 'big'} onClick={band.record}>{band.counted ? 'Cancel' : band.recording ? 'Stop recording' : 'Record everyone'}</button>}
+      {data.bandCount !== 'off' && <p className="hint">Every device counts one bar at {data.metro.bpm} bpm, the tempo in Metronome.{data.bandCount === 'all' ? ' Use headphones, so the click stays out of the recording.' : ''}</p>}
       {out.length > 0 && <p className="error" role="alert">Not being recorded: {out.join(', ')}. Ask them to switch on “Let the leader record me” before you start.</p>}
       <p className="hint">{list.filter(p => p.record).length} of {list.length} others allow recording. Everyone’s tracks are saved here in Band, Recordings, and each member also keeps their own.</p>
       <Toggle label="Keep everyone on my sound" on={band.sync} onChange={band.setSync} />
@@ -293,7 +300,7 @@ function Connect({ first }: { first?: boolean }) {
           <Toggle label="Let the leader record me" on={band.allowRecord} onChange={band.setAllowRecord} />
           {band.allowRecord && <p className="hint">Your own track is also saved on this device, in Band, Recordings.</p>}
           {band.allowSound && <p className="hint">The leader can change your channel, input and output. Switch this off to get your own settings back.</p>}
-          {band.recording && <p className="error" role="status">Recording your instrument now.</p>}
+          {band.recording && <p className="error" role="status">{band.counted ? `Get ready: ${band.counted}` : 'Recording your instrument now.'}</p>}
         </>}
         <div className="btns"><button disabled={band.role === 'lead' && !band.count} onClick={band.sendStuff}>Send my stuff</button><button className="quiet" onClick={band.leave}>{band.role === 'lead' ? 'End the band' : 'Leave'}</button></div>
       </>}
