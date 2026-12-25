@@ -58,6 +58,13 @@ describe('one accent', () => {
     expect(css).not.toMatch(/--(blue|nav-on|on-nav|sel|kick|snare|hat|open|clap|low)\b/)
     expect(readFileSync('src/lib/multi.ts', 'utf8')).not.toMatch(/color:/)
   })
+  it('gives each part of the Sequencer its own color, easy to tell apart and to read', () => {
+    const parts = ['kick', 'snare', 'hat', 'open', 'clap', 'bass'], hex = parts.map(n => css.match(new RegExp(`--p-${n}: (#[0-9a-f]{6})`))?.[1] ?? '')
+    const rgb = hex.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)))
+    rgb.forEach((a, i) => rgb.slice(i + 1).forEach((b, k) => expect(Math.hypot(...a.map((x, j) => x - b[j])), `${parts[i]} and ${parts[i + 1 + k]}`).toBeGreaterThan(60)))
+    rgb.forEach((a, i) => expect(0.299 * a[0] + 0.587 * a[1] + 0.114 * a[2], parts[i]).toBeGreaterThan(130))
+    for (const n of parts) expect(css).toContain(`.${n} { --part-on: var(--p-${n}); }`)
+  })
   it('shows where you are without it', () => {
     for (const m of rest.matchAll(/nav[^{}]*\[aria-current\][^{]*\{([^}]*)\}/g)) expect(m[1]).not.toContain('--main')
     expect(rest).toMatch(/nav \[aria-current\]/)

@@ -6,6 +6,7 @@ import { setInput } from './lib/input'
 import { BandChip, BandProvider } from './ui/Band'
 import type { MetroConfig } from './lib/rhythm'
 import { needsLoop, startLoop } from './lib/background'
+import { fromHash, titleOf, toHash } from './lib/route'
 import { release, startMetronome, takeOver, type Metronome as Engine } from './lib/audio'
 import { dayKey } from './lib/practice'
 import { useWakeLock } from './lib/wake'
@@ -14,6 +15,7 @@ import { Tuner } from './ui/Tuner'
 import { Metronome } from './ui/Metronome'
 import { Detector } from './ui/Detector'
 import { BassTab } from './ui/BassTab'
+import { Guard } from './ui/Guard'
 import { Home } from './ui/Home'
 import { TopSearch } from './ui/Finder'
 import { Fretboard } from './ui/Fretboard'
@@ -38,8 +40,8 @@ const NAV: { id: string; name: string; icon: string; hidden?: boolean; subs?: { 
   { id: 'home', name: 'Home', icon: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' },
   { id: 'tuner', name: 'Tuner', icon: 'M8 3v7a4 4 0 0 0 8 0V3M12 14v7' },
   { id: 'metronome', name: 'Metronome', icon: 'M9 3h6l4 18H5L9 3zM12 15l6-9M6.5 15h11' },
-  { id: 'chords', name: 'Detect', hidden: true, icon: 'M5 4v16M12 4v16M19 4v16M3 4h18M3 12h18M3 20h18', subs: [{ id: 'live', name: 'Key and chords' }, { id: 'tab', name: 'Bassline to tab' }] },
-  { id: 'fx', name: 'Effects', hidden: true, icon: '' },
+  { id: 'chords', name: 'Listen', hidden: true, icon: 'M5 4v16M12 4v16M19 4v16M3 4h18M3 12h18M3 20h18', subs: [{ id: 'live', name: 'Key and chords' }, { id: 'tab', name: 'Bassline to tab' }] },
+  { id: 'fx', name: 'Effects and EQ', hidden: true, icon: '' },
   { id: 'jam', name: 'Jam', icon: 'M4 9c0-2 3.600-3.500 8-3.500S20 7 20 9s-3.600 3.500-8 3.500S4 11 4 9zM4 9v7c0 2 3.600 3.500 8 3.500s8-1.500 8-3.500V9', subs: [{ id: 'fretboard', name: 'Chords' }, { id: 'groove', name: 'Sequencer' }, { id: 'backing', name: 'Backing' }] },
   { id: 'band', name: 'Band', icon: 'M6 4v16M12 4v16M18 4v16M4 9h4M10 15h4M16 7h4', subs: [{ id: 'mix', name: 'Mixer' }, { id: 'takes', name: 'Recordings' }] },
   { id: 'songs', name: 'Songs', icon: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', subs: [{ id: 'play', name: 'Play along' }, { id: 'book', name: 'Songbook' }, { id: 'record', name: 'Recorder' }] },
@@ -67,10 +69,34 @@ export function App() {
   useEffect(() => { if (!kept) { const t = setInterval(save, 5000); return () => clearInterval(t) } }, [kept, save])
   const [hurt, setHurt] = useState(damage)
 
-  const [page, setPage] = useState('home')
+  // The screen is in the address, so Back returns to the last tool and Refresh stays where you are.
+  const [first] = useState(() => fromHash(location.hash, NAV))
+  const [page, setPage] = useState(first.page)
   const [open, setOpen] = useState('')
-  const [subs, setSubs] = useState<Record<string, string>>({ chords: 'live', band: 'mix', jam: 'fretboard', songs: 'play', practice: 'today' })
-  const go = useCallback((p: string, what = '') => { const [a, b] = p.split('/'); setPage(a); setOpen(what); if (b) setSubs(s => ({ ...s, [a]: b })); scrollTo(0, 0) }, [])
+  const [subs, setSubs] = useState<Record<string, string>>(() => ({ ...Object.fromEntries(NAV.filter(n => n.subs).map(n => [n.id, n.subs![0].id])), [first.page]: first.sub }))
+  const at = useRef({ page: first.page, subs }); at.current = { page, subs }
+  const show = useCallback((a: string, b: string, what = '') => { setPage(a); setOpen(what); if (b) setSubs(s => ({ ...s, [a]: b })); scrollTo(0, 0) }, [])
+  const go = useCallback((p: string, what = '') => {
+    const [a, b = at.current.subs[a] ?? ''] = p.split('/'), hash = toHash(a, b)
+    // Back goes from tool to tool, not through every tab opened inside one.
+    if (hash !== location.hash) try { history[a === at.current.page ? 'replaceState' : 'pushState'](null, '', hash || location.pathname + location.search) } catch { /* the screen still opens */ }
+    show(a, b, what)
+  }, [show])
+  useEffect(() => {
+    history.scrollRestoration = 'manual'
+    const back = () => {
+      const top = [...document.querySelectorAll('dialog[open]')].pop()
+      if (top) { // Back closes what is on top first, and asks before losing typed text.
+        const { page: a, subs: s } = at.current
+        try { history.pushState(null, '', toHash(a, s[a]) || location.pathname + location.search) } catch { /* the pop-up still closes */ }
+        top.dispatchEvent(new Event('cancel', { cancelable: true }))
+        return
+      }
+      const r = fromHash(location.hash, NAV); show(r.page, r.sub)
+    }
+    addEventListener('popstate', back)
+    return () => removeEventListener('popstate', back)
+  }, [show])
   const [settings, setSettings] = useState(false)
   const [msg, setMsg] = useState<{ text: string; undo?: () => void } | null>(null)
   const say = useCallback<Store['say']>((text, undo) => setMsg({ text, undo }), [])
@@ -170,17 +196,19 @@ export function App() {
   const ctl = { playing: ticking, toggle, now: () => engine.current?.now() ?? null }
   const here = NAV.find(n => n.id === page)!
   const sub = here.subs ? subs[page] : ''
+  useEffect(() => { document.title = titleOf(page, sub, NAV) }, [page, sub])
   return (
     <StoreContext.Provider value={{ data, set, peek, say, go, open }}>
     <BandProvider click={click}>
-      <header className="top"><img className="logo" src="./mark.svg" alt="" /><h1>KL<span>ÉVO</span></h1><TopSearch />{ticking && page !== 'metronome' && page !== 'home' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}<BandChip onOpen={() => go('band')} />{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round audio" aria-label="Audio: effects and EQ" aria-pressed={page === 'fx'} onClick={() => go('fx')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" /></svg><span>Audio</span></button><button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg></button></header>
+      <header className="top"><img className="logo" src="./mark.svg" alt="" /><h1 className={page === 'home' ? undefined : 'away'}><span className="brand">KLÉVO</span><span className="where">{here.name}</span></h1><TopSearch />{ticking && page !== 'metronome' && page !== 'home' && <button className="stopclick" onClick={() => { stop(); release(stop) }}>Stop click</button>}<BandChip onOpen={() => go('band')} />{install && !ticking && <button className="install" onClick={() => { void install.prompt(); setInstall(null) }}>Install</button>}<button className="round audio" aria-label="Audio: effects and EQ" aria-pressed={page === 'fx'} onClick={() => go('fx')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" /></svg><span>Audio</span></button><button className="round" aria-label="Settings" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg></button></header>
       <main>
         {!kept && <div className="error notice" role="alert"><Icon d="M12 4l9 16H3zM12 10v4M12 17v.5" /><p>Your changes aren’t being saved. This device may be out of space. Keep KLÉVO open and free some space, or save a backup file now.</p>
           <div className="btns"><button onClick={() => void saveBackup(ref.current)}>Save a backup</button></div></div>}
         {hurt && <div className="error notice" role="alert"><Icon d="M12 4l9 16H3zM12 10v4M12 17v.5" /><p>{hurt.copy ? 'Your saved data was damaged, so KLÉVO opened your last good copy. Your newest changes may be missing.' : 'Your saved data was damaged and couldn’t be opened. If you have a backup file, restore it now.'}</p>
           <div className="btns"><button onClick={() => void saveFile('klevo-damaged-data.txt', new Blob([hurt.text], { type: 'text/plain' }))}>Save the damaged data</button>{!hurt.copy && <button onClick={() => setSettings(true)}>Restore a backup</button>}<button onClick={() => setHurt(null)}>Close</button></div></div>}
-        {page !== 'home' && <h2 className="pagetitle">{here.id === 'fx' ? 'Effects and EQ' : here.name}</h2>}
+        {page !== 'home' && <h2 className="pagetitle">{here.name}</h2>}
         {here.subs && <div className="subnav"><Seg label={here.name} value={sub} options={here.subs} onChange={s => go(`${page}/${s}`)} /></div>}
+        <Guard key={`${page}/${sub}`} onHome={() => go('home')}>
         {page === 'home' && <Home metro={ctl} timer={timer} />}
         {page === 'fx' && <Effects />}
         {page === 'tuner' && <Tuner />}
@@ -198,8 +226,9 @@ export function App() {
         {sub === 'today' && <Today timer={timer} />}
         {sub === 'exercises' && <Exercises />}
         {sub === 'games' && <Games />}
+        </Guard>
       </main>
-      <nav aria-label="Tools">{NAV.filter(n => !n.hidden).map(n => <button key={n.id} className={ON_HOME.includes(n.id) ? 'extra' : n.id === 'home' && ON_HOME.includes(page) ? 'standin' : undefined} aria-current={n.id === (here.hidden ? 'home' : page) ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}<button className="extra last" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg><span>Settings</span></button></nav>
+      <nav aria-label="Tools">{NAV.filter(n => !n.hidden).map(n => <button key={n.id} className={ON_HOME.includes(n.id) ? 'extra' : n.id === 'home' && (here.hidden || ON_HOME.includes(page)) ? 'standin' : undefined} aria-current={n.id === page ? 'page' : undefined} onClick={() => go(n.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg><span>{n.name}</span></button>)}<button className="extra last" onClick={() => setSettings(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10.3L21.9 10.6L21.9 13.4L19.2 13.7L18.3 15.9L20.0 18.0L18.0 20.0L15.9 18.3L13.7 19.2L13.4 21.9L10.6 21.9L10.3 19.2L8.1 18.3L6.0 20.0L4.0 18.0L5.7 15.9L4.8 13.7L2.1 13.4L2.1 10.6L4.8 10.3L5.7 8.1L4.0 6.0L6.0 4.0L8.1 5.7L10.3 4.8L10.6 2.1L13.4 2.1L13.7 4.8L15.9 5.7L18.0 4.0L20.0 6.0L18.3 8.1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg><span>Settings</span></button></nav>
       {settings && <Settings onClose={() => setSettings(false)} install={install ? () => { void install.prompt(); setInstall(null) } : null} />}
       {msg && <div className={msg.undo ? 'toast undo' : 'toast'} role="status"><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null) }}>Undo</button>}</div>}
     </BandProvider>

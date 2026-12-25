@@ -24,7 +24,7 @@ Jed's seven rules (December 2026) come first. Every new screen follows them, and
 
 1. **Spacing scale:** only 4, 8, 16, 24 and 48px. 4 between a label and its control, 8 inside a group, 16 for card padding and the page margin, 24 between groups, 48 at the end of a page.
 2. **One typeface, three weights, one type scale:** Inter at 500, 600 and 700. Sizes come from the tokens `--f1` to `--f8` (12, 14, 16, 20, 28, 48, 72, 112px); the last two are only for the tuner's note. The stage text follows the size the user picked, and tab uses a monospace font only so its columns line up.
-3. **Neutral base and one accent:** near-black navy page, slate-navy cards, light text. Orange (`--main`, default `#FF7A4F`, changed in Settings) is the only accent: what acts, plays or is switched on. Where you are and what is chosen is neutral: a lighter fill with a light border (`--chosen`, `--chosen-line`). Red (recording, clipping, errors) and green (in tune, right, a good level) are signals, never decoration. No colour per track, drum or knob.
+3. **Neutral base and one accent:** near-black navy page, slate-navy cards, light text. Orange (`--main`, default `#FF7A4F`, changed in Settings) is the only accent: what acts, plays or is switched on. Where you are and what is chosen is neutral: a lighter fill with a light border (`--chosen`, `--chosen-line`). Red (recording, clipping, errors) and green (in tune, right, a good level) are signals, never decoration. No colour per track or knob. The one exception is the Sequencer in Jam (Jed's choice): kick, snare, hi-hat, open hat, perc/clap and bass each have their own colour (`--p-kick` to `--p-bass`), which the accent slider does not change.
 4. **Soft shadows:** one shadow (`--lift`), only on what floats above the page. Small blur, low opacity. No glows.
 5. **One radius family:** `--r` (8px) for cards, controls and pop-ups, `--r-s` (4px) for small marks inside them, `--r-full` for round controls.
 6. **Icons for recognition, not decoration:** the bars, the tool list, transport buttons, instruments and warnings. No icon beside words that already say it.
@@ -35,10 +35,13 @@ Jed's seven rules (December 2026) come first. Every new screen follows them, and
 - Laptop: search is in the top bar (Ctrl K or ⌘K, `TopSearch` in `src/ui/Finder.tsx`) and Settings is also at the bottom of the side menu. Phone: search is on Home.
 - One margin for everything. Equal padding on every side of a card. 8px between buttons.
 - Cards and buttons in one group are the same size (Jed's rule): equal heights in a row, equal widths.
+- **No big buttons on desktop (Jed's rule):** a button is as wide as its words (at least 120px, 160px for the main one), 40px tall, and starts at the left edge. Buttons in one group share a width. Only list rows, tabs and tiles fill a column. Phones keep the full-width main button.
 - Buttons need a 48px touch area. Most are drawn 40px tall with an invisible 4px extension, because the first version looked too big on a phone.
 - Animation: always ease-out, never linear. 200 to 300ms. List items appear a few milliseconds apart. Buttons press to 0.96 and spring back. Menus open from the button tapped.
 - Wide screens (960px and up, at least 560px tall): the tools are a side menu and screens marked `split` show two `.col` columns. Below that, the phone layout; check both.
-- `tests/spacing.test.ts` checks many of these rules.
+- A phone on its side (at least 640px wide, under 560px tall): the tools move to the left edge, and split screens keep two columns. The Tuner's strings and the Metronome's beats must fit above the bottom button.
+- On a phone the top bar shows the logo and the name of the tool; KLÉVO is written there only on Home. A laptop keeps KLÉVO there and has a page title.
+- Laptop lists with details (Exercises) show the list on the left and the chosen item on the right.
 - No generic AI-template looks (Jed's standard): every element has a job; each section is one card (`.block`), not boxes inside boxes; no decoration, stats or motion that do nothing. The background is a quiet navy shade, not flat (phone and laptop) and without coloured glows.
 - The phone's bottom bar holds at most five tools (Jed's rule): Home, Tuner, Metronome, Band, Songs. Jam and Practice are reached from Home; the laptop side menu lists all seven.
 - Simple words in the UI, and errors that say what to do next.
@@ -46,6 +49,8 @@ Jed's seven rules (December 2026) come first. Every new screen follows them, and
 ## Things that are easy to break
 
 - **Launch animation** (`index.html`, `src/main.tsx`): iPhone shows its own still picture first, so the animation waits until the page is visible, plus 450ms when installed. After a self-refresh it is skipped only if it already played. Reduce Motion turns it off on purpose.
+- **Addresses** (`src/lib/route.ts`): each screen has one (`#songs/book`; Home has none), so Back, Refresh and the browser tab's name work. Tools are pushed to the history; tabs inside a tool replace each other. Back closes the top pop-up first, through its `cancel` event, so typed text is still asked about. New screens go in `NAV`.
+- **A screen that crashes** shows `Guard` (`src/ui/Guard.tsx`), and the rest of the app keeps working.
 - **Never lose work:** leaving the Recorder keeps the take (`leave` in `src/ui/Studio.tsx`, never `halt`). Sheets with typed text pass `dirty`. Every delete uses `Delete` or `useUndo`, which offer Undo; a delete outside the store returns how to put it back.
 - **Updates:** the page reloads itself for a new version only within 20 seconds of opening and if nothing was touched.
 - **iPhone audio:** sound must start from a tap. The count-in plays and pauses the song during the tap so that it may start later (`unlock` in `src/ui/PlayAlong.tsx`).

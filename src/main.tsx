@@ -19,7 +19,7 @@ if (splash) {
   const leave = () => {
     if (left) return
     left = true
-    const part = (c: string) => splash.querySelector<HTMLElement>(c)!, logo = document.querySelector('.top .logo'), title = document.querySelector<HTMLElement>('.top h1')
+    const part = (c: string) => splash.querySelector<HTMLElement>(c)!, logo = document.querySelector('.top .logo'), title = document.querySelector<HTMLElement>('.top .brand')
     const fade = (el: Element, ms: number) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'forwards' })
     // The screen behind starts arriving while the logo is on its way.
     splash.style.pointerEvents = 'none'
@@ -31,6 +31,8 @@ if (splash) {
     const fly = (el: HTMLElement, x: number, y: number, k: number) => { const r = el.getBoundingClientRect(); return el.animate([{ transform: 'none' }, { transform: `translate(${x - r.left}px, ${y - r.top}px) scale(${k})` }], { duration: 300, easing: EASE, fill: 'forwards' }) }
     const to = logo.getBoundingClientRect()
     fly(mark, to.left, to.top, to.width / mark.offsetWidth)
+    // Reopened on another screen: a phone's header shows that screen's name, so the drawn name just fades.
+    if (!title.getClientRects().length) { fade(word, 200).finished.then(end, end); return }
     // Line the drawn name up with the header's lettering: same width, same baseline.
     const text = document.createRange()
     text.selectNodeContents(title)

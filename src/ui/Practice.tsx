@@ -8,7 +8,7 @@ import { checkTiming } from '../lib/timing'
 import { bass, channel, drum, mix, pluck } from '../lib/synth'
 import { useWakeLock } from '../lib/wake'
 import { newId } from '../lib/store'
-import { Delete, Icon, PLAY, Pick, Ring, STOP, Seg, Stepper, Toggle, clock, useFrame, useStore } from './kit'
+import { Delete, Icon, PLAY, Pick, Ring, STOP, Seg, Stepper, Toggle, clock, useFrame, useStore, useWide } from './kit'
 import { Neck } from './Neck'
 import { useTuning } from './Fretboard'
 
@@ -53,9 +53,9 @@ export function Today({ timer }: { timer: TimerControl }) {
 }
 
 export function Exercises() {
-  const { open: asked } = useStore()
+  const { open: asked } = useStore(), wide = useWide()
   const [open, setOpen] = useState(EXERCISES.some(e => e.id === asked) ? asked : EXERCISES[0].id)
-  return <section className="page">{EXERCISES.map(e => <div key={e.id} className="ex"><button className="rowmain" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? '' : e.id)}><strong>{e.name}</strong><span>{e.bpm} bpm to start</span></button>{open === e.id && <Player ex={e} />}</div>)}<p className="hint">Tabs are for a 4-string bass in standard tuning. On a 5-string, start from your E string.</p></section>
+  return <section className="page exercises">{EXERCISES.map(e => <div key={e.id} className="ex"><button className="rowmain" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id && !wide ? '' : e.id)}><strong>{e.name}</strong><span>{e.bpm} bpm to start</span></button>{open === e.id && <Player ex={e} />}</div>)}<p className="hint">Tabs are for a 4-string bass in standard tuning. On a 5-string, start from your E string.</p></section>
 }
 
 const SIGN: Record<Mark, string> = { right: '✓', early: '‹', late: '›', wrong: '×', missed: '–' }
@@ -186,6 +186,7 @@ function useScore(id: string) {
 const Score = ({ s }: { s: { run: number; best: number } }) => <p className="score new"><span>Right in a row <b>{s.run}</b></span><span>Best <b>{s.best}</b></span></p>
 
 function FindNote() {
+  const wide = useWide()
   const { data } = useStore()
   const tuning = useTuning()
   const s = useScore('neck')
@@ -206,7 +207,7 @@ function FindNote() {
   return <>
     <div className="ask new"><strong>{NOTE_NAMES[q.pc]}</strong><span>Find it on the {NOTE_NAMES[tuning.notes[q.str] % 12]} string (string {tuning.notes.length - q.str})</span></div>
     <Neck key={String(data.lefty)} notes={tuning.notes} frets={12} lefty={data.lefty} onTap={tapNeck} dot={(m, st, f) => (mark && mark.s === st && mark.f === f ? { text: mark.ok ? '✓' : NOTE_NAMES[m % 12], root: mark.ok } : st === q.str && !f ? { text: '?', faint: true } : null)} />
-    <p className="hint" role="status">{mark ? (mark.ok ? 'Right.' : `Not that one. ${mark.s !== q.str ? 'Look on the string marked with “?”.' : 'The label shows the note you tapped.'}`) : 'Scroll the neck sideways to reach every fret.'}</p>
+    <p className="hint" role="status">{mark ? (mark.ok ? 'Right.' : `Not that one. ${mark.s !== q.str ? 'Look on the string marked with “?”.' : 'The label shows the note you tapped.'}`) : wide ? 'Tap the note on the neck.' : 'Scroll the neck sideways to reach every fret.'}</p>
     <Score s={s} /><Toggle label="Natural notes only" on={naturals} onChange={v => { setNaturals(v); s.reset() }} />
   </>
 }

@@ -18,6 +18,8 @@
   --ink: #f5f6fb; --dim: #9aa5bf; --part: #9aa5bf; --on-live: #f8fafc; --knob: #f8fafc; --tone: #cfd6e8; --on-tone: #0c0c11;
   /* The one accent: what acts, plays or is switched on. Settings can change it. */
   --main: #ff7a4f; --dark: #14080a; --chord: #ffb097; --tint: #ff7a4f59;
+  /* The Sequencer's six parts, the one place with its own colors (Jed's choice), so rows and pads are told apart at a glance. */
+  --p-kick: #ff7a4f; --p-snare: #f5c84b; --p-hat: #4fd0e6; --p-open: #6f9dff; --p-clap: #b98cff; --p-bass: #f58bc4;
   /* Signals: good and in tune, a warning, recording and clipping. */
   --good: #2fe0b4; --on-good: #0c0c11; --warn: #f07f8f; --on-warn: #0c0c11; --rec: #f43f5e; --on-rec: #1a0a0e; --err: #321720; --black: #000;
   --page-top: #1d2946; --page-1: #131b2e; --page-2: #0d121f; --page-3: #080b14;
@@ -59,7 +61,6 @@ textarea { resize: vertical; font-family: ui-monospace, Menlo, Consolas, monospa
 
 .top { position: fixed; z-index: 6; inset: 0 0 auto; left: 50%; right: auto; transform: translateX(-50%); width: 100%; max-width: 640px; background: var(--bg); border-bottom: 1px solid var(--edge); display: flex; align-items: center; gap: 8px; padding: 8px var(--pad); padding-top: max(8px, env(safe-area-inset-top)); }
 .logo { width: 40px; height: auto; flex: none; }
-.top h1 span { color: var(--main); }
 .install { background: var(--main); color: var(--dark); border-radius: var(--r); }
 .top h1 { flex: 1; font-size: var(--f4); font-weight: 700; letter-spacing: -.035em; }
 .round { width: 40px; padding: 0; border-radius: var(--r-full); display: grid; place-items: center; background: var(--panel); flex: none; }
@@ -224,7 +225,7 @@ dialog::backdrop { background: var(--veil); backdrop-filter: blur(4px); }
 .notes .root { background: var(--main); color: var(--dark); }
 
 .neck-scroll { overflow-x: auto; margin: 0; padding: 0; scrollbar-width: none; border-radius: var(--r); }
-.neck { display: grid; width: max-content; background: var(--card); border-radius: var(--r); overflow: hidden; }
+.neck { display: grid; width: max-content; min-width: 100%; background: var(--card); border-radius: var(--r); overflow: hidden; }
 .fret { background: none; border-right: 2px solid var(--line); border-radius: 0; height: 48px; padding: 0; position: relative; display: grid; place-items: center; }
 .fret:active { transform: none; }
 .fret b { transition: transform .3s var(--spring); }
@@ -239,11 +240,17 @@ dialog::backdrop { background: var(--veil); backdrop-filter: blur(4px); }
 .fretno { text-align: center; font-size: var(--f1); color: var(--dim); background: var(--deep); padding: 8px 0; white-space: nowrap; }
 
 .grid { display: grid; gap: 8px; padding: 16px; border-radius: var(--r); background: var(--card); }
-.gridrow { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; align-items: center; font-size: var(--f1); line-height: 1.15; }
+.gridrow { display: grid; grid-template-columns: repeat(var(--steps, 8), 1fr); gap: 8px; align-items: center; font-size: var(--f1); line-height: 1.15; }
 .gridrow > span { display: flex; align-items: center; gap: 8px; font-weight: 600; grid-column: 1 / -1; color: var(--ink); }
 .gridrow button { min-height: var(--tap); padding: 0; font-size: var(--f1); font-weight: 700; border-radius: var(--r); background: var(--deep); }
 .gridrow .beat { background: var(--raise); }
-.gridrow [aria-pressed=true] { background: var(--main); color: var(--dark); }
+:is(.gridrow, .pads button).kick { --part-on: var(--p-kick); }
+:is(.gridrow, .pads button).snare { --part-on: var(--p-snare); }
+:is(.gridrow, .pads button).hat { --part-on: var(--p-hat); }
+:is(.gridrow, .pads button).open { --part-on: var(--p-open); }
+:is(.gridrow, .pads button).clap { --part-on: var(--p-clap); }
+:is(.gridrow, .pads button).bass { --part-on: var(--p-bass); }
+.gridrow [aria-pressed=true] { background: var(--part-on); color: var(--dark); }
 
 .gridrow .now { box-shadow: 0 0 0 2px var(--ink); }
 
@@ -369,7 +376,8 @@ a.btn { text-decoration: none; } .hint a { color: var(--ink); }
 .seqhead { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: end; } .seqhead small { display: block; color: var(--dim); font-size: var(--f1); } .seqhead .seg { flex-wrap: nowrap; } .seqhead .seg button { min-width: 40px; }
 .pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; touch-action: none; }
 .pads button { touch-action: none; min-height: 72px; padding: 0; display: grid; justify-items: center; align-content: center; gap: 8px; font-size: var(--f1); box-shadow: inset 0 0 0 1px var(--hair); } .pads .icon { width: 24px; height: 24px; color: var(--dim); }
-.pads .hit, .pads .hit .icon { background: var(--main); color: var(--dark); }
+.pads button .icon { color: var(--part-on); }
+.pads .hit, .pads .hit .icon { background: var(--part-on); color: var(--dark); }
 .eq svg { display: block; width: 100%; touch-action: none; cursor: ns-resize; } .eq .rail { stroke: var(--raise); stroke-width: 3; stroke-linecap: round; } .eq .stem { stroke: var(--main); stroke-width: 3; stroke-linecap: round; opacity: .8; } .eq .mid { stroke: var(--line); stroke-dasharray: 2 4; } .eq .line { fill: none; stroke-width: 2.5; stroke: var(--main); } .eq circle { fill: var(--ink); stroke: var(--main); stroke-width: 2; }
 .freqs { display: grid; grid-template-columns: repeat(10, 1fr); text-align: center; font-size: var(--f1); color: var(--dim); font-variant-numeric: tabular-nums; } .freqs .on { color: var(--ink); font-weight: 700; }
 .presetrow { display: grid; grid-template-columns: 1fr 40px; gap: 8px; align-items: end; } .presetrow .round { border-radius: var(--r); background: var(--raise); }
@@ -503,10 +511,15 @@ input[type=range]:not(.fader)::-moz-range-thumb { background: var(--knob); box-s
 @media (min-width: 960px) and (min-height: 560px) {
   .pagetitle { font-size: var(--f4); }
   .subnav .seg { width: calc(50% - 12px); }
-  .page > .big, .col > .big { max-width: 400px; }
 }
 
-.top h1 { letter-spacing: .08em; } .top h1 span { color: inherit; }
+.top .brand { letter-spacing: .08em; }
+/* On a phone the bar names the tool you are in; the logo stays. A laptop has the side menu and a page title. */
+.top .where { display: none; }
+@media (max-width: 959px), (max-height: 559px) {
+  .top .away .brand { display: none; }
+  .top .away .where { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; letter-spacing: -.01em; }
+}
 .logo { width: 36px; } .top .logo + h1 { margin-left: 8px; }
 .about img { justify-self: center; height: auto; }
 
@@ -553,7 +566,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 .settings small:first-child { grid-column: 1 / -1; }
 .picks { display: grid; }
 .block strong { font-weight: 600; }
-.nowchord { background: none; box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--line); }
+.nowchord { background: none; box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--line); padding: 0 0 16px; }
 .info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 /* Short phone screens: a smaller dial and note, so the Auto Mode switch stays clear of the bottom button. */
 @media (max-width: 959px) and (max-height: 760px) {
@@ -687,8 +700,7 @@ fieldset.editor { border: 0; margin: 0; min-width: 0; }
   .top { padding-left: calc(2 * var(--pad)); }
   .pinbtn { justify-self: start; }
   .transport2.listen { justify-content: flex-start; }
-  .page:not(.wide) > .dock::after { content: ''; flex: 0 0 calc(50% + 4px); }
-  .page > .big, .col > .big { margin-inline: 0; }
+  .page:not(.wide) .round-dock::after { content: ''; flex: 0 0 calc(50% + 4px); }
 }
 @media (min-width: 1200px) and (min-height: 560px) {
   .page.home { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -702,4 +714,76 @@ fieldset.editor { border: 0; margin: 0; min-width: 0; }
   .five > :last-child { grid-column: 1 / -1; }
   .sounds.words { grid-template-columns: 1fr 1fr; }
   .sounds.words button { min-height: 48px; }
+}
+
+/* Laptop: the list of exercises on the left, the chosen one on the right. */
+@media (min-width: 960px) and (min-height: 560px) {
+  .gridrow { --steps: 16; }
+  .page.exercises { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(12, auto) 1fr; column-gap: 24px; }
+  .exercises > * { grid-column: 1; }
+  .exercises .ex { display: contents; }
+  .exercises .inset { grid-column: 2; grid-row: 1 / -1; align-self: start; }
+  .exercises .rowmain[aria-expanded=true] { background: var(--chosen); box-shadow: inset 0 0 0 1px var(--chosen-line); }
+}
+
+/* A phone on its side is short, so the tools move to the left edge and split screens use two columns. */
+@media (min-width: 640px) and (max-height: 559px) {
+  :root { --rail: 72px; }
+  body { padding-left: var(--rail); }
+  .top { left: 0; transform: none; max-width: none; }
+  nav { inset: 0 auto 0 0; width: var(--rail); padding: calc(56px + var(--xs)) 0 var(--xs); grid-template-columns: 1fr; grid-auto-rows: 1fr; justify-content: stretch; gap: 0; border-top: 0; border-right: 1px solid var(--edge); }
+  nav button { min-height: 48px; }
+  nav [aria-current], nav button.standin { box-shadow: inset 2px 0 var(--ink); }
+  main { max-width: 1040px; padding-bottom: var(--out); }
+  main:has(.dock) { padding-bottom: calc(56px + 16px + var(--out)); }
+  .page.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  .page.split > * { grid-column: 1 / -1; }
+  .page.split > .col { grid-column: auto; display: grid; gap: var(--in); align-content: start; }
+  .page.split .col > :first-child { margin-top: 0; }
+  .dock { left: calc(50% + var(--rail) / 2); width: calc(100% - var(--rail)); max-width: 1040px; padding-bottom: 16px; }
+  .page.split .dock::after { content: ''; flex: 0 0 50%; }
+  .toast { bottom: calc(16px + 72px); }
+  .page.home { grid-template-columns: 1fr 1fr; }
+  .page.home > * { grid-column: 1 / -1; }
+  .page.home > .widget:not(.goal) { grid-column: auto; margin-top: 0; }
+  .toollists { grid-template-columns: 1fr 1fr; gap: 24px 8px; }
+  /* The dial, the note and the strings, or the tempo and the beats, all fit above the button. */
+  .page.tuner .fan { max-height: 96px; }
+  .page.tuner .note { font-size: var(--f6); } .page.tuner .note sub { font-size: var(--f4); }
+  .page.tuner .strings { margin-top: 0; }
+  .page.metro .caption { display: none; }
+  .page.metro .beats { margin-top: 0; }
+  .sounds.words { grid-template-columns: 1fr 1fr; }
+  .sounds.words button { min-height: 48px; }
+}
+
+/* A button beside a row or a heading keeps to the same edges as everything else. */
+.row > .quiet { background: var(--raise); color: var(--ink); }
+.between > .quiet { margin-right: -16px; }
+
+/* Desktop buttons: as wide as their words, 40px tall, starting at the left edge. Only list rows, tabs and tiles fill a column. */
+@media (min-width: 960px) and (min-height: 560px) {
+  .big { width: auto; min-width: 160px; min-height: var(--tap); padding: 8px 24px; font-size: var(--f2); }
+  :is(.page, .col, .block, .card, .inset, .editor, .sheet, .group) > :is(button, .btn, a.btn):not(.rowmain, .card, .toggle, .widget) { justify-self: start; }
+  :is(.page, .col, .block, .card, .inset, .editor, .sheet, .group) > :is(button, .btn, a.btn):not(.rowmain, .card, .toggle, .widget, .quiet, .big, .round) { min-width: 120px; }
+  .sheet > .quiet { margin-left: -16px; }
+  /* Buttons in one group share the width of the longest. */
+  :is(main, .sheet) .btns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; justify-self: start; width: max-content; max-width: 100%; }
+  .dock > .big { flex: none; }
+  .page .two:has(> .big:only-child) { justify-self: start; display: block; }
+  /* Every bottom bar is solid, so nothing shows through behind a small button. */
+  .dock { padding-top: 16px; }
+  .dock::before { background: var(--bg); border-top: 1px solid var(--line); }
+  /* Choices are as compact as the buttons; two or three tabs have the same tab width. */
+  :is(.page, .col) > .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; justify-self: start; width: max-content; max-width: 100%; }
+  :is(.page, .col) > .seg button { min-width: 120px; padding-inline: 16px; }
+  .subnav .seg:has(> :nth-child(2):last-child) { width: calc((50% - 12px) * 2 / 3); min-width: max-content; }
+  /* On a full-width screen, settings and forms stay in the left column, next to their labels. */
+  .page:not(.split) > :is(.stepper, .toggle, .pick, .field, .score, .saveas, .answers, .pads, .filepick, .searchbar), .wide > .block > .pick { width: calc(50% - 12px); }
+  .sounds.words button { min-height: var(--tap); }
+  /* Short lists sit two across, on the same two columns. */
+  .page.pairs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; }
+  .pairs > * { grid-column: 1 / -1; }
+  .page.pairs > .row { grid-column: auto; margin-top: 0; }
+  .pairs > .seg { margin-bottom: 16px; }
 }

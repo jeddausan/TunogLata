@@ -1,10 +1,15 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { AppData } from '../lib/store'
 import { merge } from '../lib/merge'
 
 export interface Store { data: AppData; set: (change: Partial<AppData> | ((d: AppData) => Partial<AppData>)) => void; /** The newest data, also right after a `set`. */ peek: () => AppData; say: (msg: string, undo?: () => void) => void; go: (page: string, open?: string) => void; /** Something the last `go` asked the screen to open. */ open: string }
 export const StoreContext = createContext<Store>(null!)
 export const useStore = () => useContext(StoreContext)
+
+/** The laptop layout, the same test as in style.css. */
+const wide = matchMedia('(min-width: 960px) and (min-height: 560px)')
+const onWide = (f: () => void) => { wide.addEventListener('change', f); return () => wide.removeEventListener('change', f) }
+export const useWide = () => useSyncExternalStore(onWide, () => wide.matches)
 
 export function Seg<T extends string | number>({ label, options, value, start, onChange }: { label: string; start?: boolean; options: { id: T; name: string; icon?: ReactNode }[]; value: T; onChange: (v: T) => void }) {
   return (
