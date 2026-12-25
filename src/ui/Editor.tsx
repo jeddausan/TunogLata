@@ -12,9 +12,12 @@ interface Props {
   onSound: (ids: string[], f: (c: Clip, rate: number) => Clip | null, trim?: number) => void
   onTrack: (ids: string[], c: Partial<Track>) => void
   onPlay: () => void; onUndo: (() => void) | null
+  /** Record over only the chosen part of one track. */
+  onRedo: (id: string, part: Range) => void
+  busy: boolean; status: string
 }
 
-export function Editor({ tracks, length, range, onRange, onSound, onTrack, onPlay, onUndo }: Props) {
+export function Editor({ tracks, length, range, onRange, onSound, onTrack, onPlay, onUndo, onRedo, busy, status }: Props) {
   const [which, setWhich] = useState('all')
   const one = tracks.find(t => t.id === which) ?? (tracks.length === 1 ? tracks[0] : undefined)
   const ids = one ? [one.id] : tracks.map(t => t.id)
@@ -25,7 +28,7 @@ export function Editor({ tracks, length, range, onRange, onSound, onTrack, onPla
   const t = one ?? tracks[0], set = (c: Partial<Track>) => onTrack(ids, c)
   const preset = Object.entries(SOUNDS).find(([, s]) => Object.entries(s).every(([k, v]) => (t?.[k as keyof typeof s] ?? (k === 'lowcut' ? false : 0)) === v))?.[0]
   return (
-    <div className="card editor">
+    <fieldset className="card editor" disabled={busy}>
       <strong>Edit recording</strong>
       <Pick label="What to edit" value={one?.id ?? 'all'} onChange={setWhich}>
         {tracks.length > 1 && <option value="all">All tracks</option>}
@@ -46,6 +49,9 @@ export function Editor({ tracks, length, range, onRange, onSound, onTrack, onPla
         <button disabled={none} onClick={() => apply((c, a, z, r) => gain(c, a, z, r, 1 / 1.5))}>Quieter</button>
         <button disabled={none} onClick={() => apply(gate)}>Remove noise</button>
       </div>
+      <h3>Redo</h3>
+      <button disabled={!one || to - from < 0.3} onClick={() => onRedo(one!.id, { from, to })}>Redo the chosen part</button>
+      <p className="hint" role="status">{status || (one ? 'You hear the music just before the part, then play. Only that part is replaced. Use headphones.' : 'Pick one track above to redo a part of it.')}</p>
       <h3>Sound</h3>
       <Pick label="Preset" value={preset ?? 'Your own'} onChange={v => { if (v in SOUNDS) set(SOUNDS[v as keyof typeof SOUNDS]) }}>
         {!preset && <option>Your own</option>}
@@ -64,6 +70,6 @@ export function Editor({ tracks, length, range, onRange, onSound, onTrack, onPla
       {one ? <Stepper label="Move in time" unit=" ms" min={0} max={Math.ceil(length * 1000) + 5000} step={10} value={Math.round(one.start * 1000)} onChange={ms => set({ start: ms / 1000 })} />
         : <p className="hint">Pick one track above to move it in time.</p>}
       <p className="hint">Sound settings keep your recording as it was: choose Original to remove them. Save mix includes them.</p>
-    </div>
+    </fieldset>
   )
 }

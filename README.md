@@ -8,10 +8,11 @@ A practice toolkit for bass players and other musicians. It runs in the browser,
 | Tuner | Live wave, 20 cent gauge, Auto Mode, mic gain, reference tones, custom tunings |
 | Metronome | Tempo ring, beat counter, divisions, swing, four sounds, setlist mode, speed trainer, silent bars |
 | Jam | Chords and scales with voicings and a progression builder, 16 or 32 step beat sequencer with finger drumming, backing tracks |
-| Songs | Play along, songbook with setlists and stage mode, multi-track recorder |
+| Songs | Play along, songbook with setlists and stage mode, multi-track recorder where you can redo one part of a take |
+| Band | Mixer for every member, one count-in on all devices, a track recorded for each player, takes to edit and mix |
 | Practice | Daily goal, routine, history, exercises with microphone scoring, games |
 | Effects and EQ (headphones button) | 10-band EQ, reverb, delay, compressor, limiter, meters |
-| Detect (from Home) | Key and chords live, bassline to tab |
+| Detect (from Home) | Key and chords live, saved to the songbook with one tap, bassline to tab |
 
 ## Play together
 

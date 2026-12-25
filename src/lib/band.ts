@@ -3,6 +3,7 @@ import { clean, newId, type AppData, type SavedGroove, type Setlist, type Song }
 import type { MetroConfig } from './rhythm'
 import type { Fx } from './fx'
 import type { Strip } from './strip'
+import type { Count } from './countin'
 import { MAX_PARTS, PART, type Part } from './mixer'
 
 export interface Device { id: string; name: string }
@@ -23,8 +24,8 @@ export type Msg =
   | { t: 'mix'; fx: Fx; level: number; strip: Strip; input: string | null; output: string | null }
   /** How loud a player's instrument is right now, in dB. */
   | { t: 'peak'; db: number }
-  /** Start or stop recording at `at` on the leader's clock. */
-  | { t: 'rec'; id: string; on: boolean; at: number }
+  /** Start or stop recording at `at` on the leader's clock, with a count-in if there is one. */
+  | { t: 'rec'; id: string; on: boolean; at: number; count: Count | null }
   | Part
   /** A player couldn't record. */
   | { t: 'none'; id: string }
@@ -54,7 +55,8 @@ export function readMsg(raw: any): Msg | null {
           live: raw.live === true, strip: c.strip, input: c.input, output: c.output, inputs: devices(raw.inputs), outputs: Array.isArray(raw.outputs) ? devices(raw.outputs) : null }
     }
     case 'peak': return num(raw.db) ? { t: 'peak', db: Math.max(-100, Math.min(20, raw.db)) } : null
-    case 'rec': return typeof raw.id === 'string' && num(raw.at) ? { t: 'rec', id: raw.id.slice(0, 20), on: raw.on === true, at: raw.at } : null
+    case 'rec': return typeof raw.id === 'string' && num(raw.at) ? { t: 'rec', id: raw.id.slice(0, 20), on: raw.on === true, at: raw.at,
+      count: raw.count?.metro && ['in', 'all', 'shown'].includes(raw.count.click) ? { metro: clean({ metro: raw.count.metro }).metro, click: raw.count.click } : null } : null
     case 'none': return typeof raw.id === 'string' ? { t: 'none', id: raw.id.slice(0, 20) } : null
     case 'part': {
       const data = raw.data instanceof ArrayBuffer ? new Uint8Array(raw.data) : raw.data instanceof Uint8Array ? raw.data : null
