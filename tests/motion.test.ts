@@ -26,6 +26,12 @@ describe('animations', () => {
     expect(css).toMatch(/\.page > :not\(\.dock\):not\(\.col\):not\(dialog\),/)
     expect(css).toMatch(/:root dialog\[open\] \{ animation: grow/); expect(css).toMatch(/dialog\.stage\[open\] \{[^}]*animation: none/)
   })
+  it('pop a sounding step, slide the chosen tab, grow the week and fade the message out', () => {
+    expect(css).toMatch(/\.gridrow \.now\[aria-pressed=true\] \{[^}]*animation: pop/)
+    expect(css).toMatch(/\.seg \[aria-checked=true\]::before \{[^}]*animation: slide/)
+    expect(css).toMatch(/\.week i \{[^}]*animation: bar/)
+    expect(css).toMatch(/\.toast\.gone \{[^}]*opacity: 0; transition: opacity/)
+  })
   it('hit harder on an accent, and not at all on a beat that is off', () => {
     const size = (l: string) => Number(css.match(new RegExp(`\\.${l}\\.hit[^{]*\\{ --hit: ([\\d.]+)`))?.[1])
     expect(size('lv2')).toBeGreaterThan(size('lv1')); expect(size('lv1')).toBeGreaterThan(1)

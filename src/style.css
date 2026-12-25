@@ -148,6 +148,9 @@ dialog.leaving { transform: scale(.96); }
 @keyframes up { from { transform: translateY(100%); } }
 @keyframes hit { from { transform: scale(var(--hit, 1)); } to { transform: none; opacity: 0; } }
 @keyframes blink { to { opacity: .25; } }
+@keyframes pop { from { transform: scale(1.2); } }
+@keyframes slide { from { transform: translate(var(--dx, 0), var(--dy, 0)) scaleX(var(--dk, 1)); } }
+@keyframes bar { from { transform: scaleY(0); } }
 @keyframes landed { 40% { transform: scale(1.06); } }
 @keyframes next { from { transform: translateY(24px) scale(.6); opacity: .4; } }
 @keyframes arrive { from { transform: translateY(16px); opacity: 0; } }
@@ -162,6 +165,7 @@ dialog.leaving { transform: scale(.96); }
 :is(.page, .col, .sheet, .group) > :nth-child(8) { animation-delay: 175ms; }
 :is(.page, .col, .sheet, .group) > :nth-child(n+9) { animation-delay: 200ms; }
 .toast { animation: show .2s ease-out; }
+.toast.gone { opacity: 0; transition: opacity .2s ease-out; pointer-events: none; }
 .toast.undo { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 16px; }
 .toast.undo span { min-width: 0; overflow-wrap: anywhere; }
 .toast button { background: var(--main); color: var(--dark); flex: none; }
@@ -280,6 +284,8 @@ dialog { overscroll-behavior: contain; }
 .gridrow [aria-pressed=true] { background: var(--part-on); color: var(--dark); }
 
 .gridrow .now { box-shadow: 0 0 0 2px var(--ink); }
+/* A hit pops as it sounds. */
+.gridrow .now[aria-pressed=true] { animation: pop .2s var(--out-ease); }
 
 .nowchord span, .ask span { min-height: 1.5em; }
 .nowchord .next { animation: next .25s var(--out-ease); transform-origin: 0 100%; } .nowchord span span { transition: color .2s ease-out; } .nowchord .soon { color: var(--ink); }
@@ -326,7 +332,7 @@ dialog.stage[open] { display: flex; flex-direction: column; animation: none; }
 .badge { background: var(--raise); border-radius: var(--r); padding: 8px 16px; font-weight: 700; font-size: var(--f1); letter-spacing: var(--s1); }
 
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; text-align: center; font-size: var(--f1); letter-spacing: var(--s1); color: var(--dim); }
-.week div { display: grid; align-content: end; gap: 8px; } .week i { background: var(--main); min-height: 4px; border-radius: var(--r-s) var(--r-s) 0 0; } .week .none i { background: var(--raise); }
+.week div { display: grid; align-content: end; gap: 8px; } .week i { transform-origin: 50% 100%; animation: bar .3s var(--out-ease) backwards; animation-delay: 200ms; background: var(--main); min-height: 4px; border-radius: var(--r-s) var(--r-s) 0 0; } .week .none i { background: var(--raise); }
 .ex { display: grid; gap: 8px; }
 .tabbox { overflow-x: auto; } .tab { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; line-height: 1.35; position: relative; width: max-content; } .tabbox .tab { font-size: var(--f1); }
 @media (min-width: 480px) { .tabbox .tab { font-size: var(--f3); } }
@@ -429,7 +435,10 @@ a.btn { text-decoration: none; } .hint a { color: var(--ink); }
 .found, .nowchord, .ask, .grid, .filepick, .take, .inset, .card, .rowmain, .sounds button, .tile, .seg button, .chips button, .chips.static span, .bars div, .timeline button, .round { box-shadow: inset 0 0 0 1px var(--hair); }
 .bars .now, .timeline [aria-current=true] { box-shadow: none; }
 /* What is chosen: a lighter fill with a light border, the same everywhere. */
-:is(.seg, .sounds) [aria-checked=true], .chips [aria-pressed=true], .rowmain[aria-pressed=true], .strip .name[aria-pressed=true] { background: var(--chosen); color: var(--ink); box-shadow: inset 0 0 0 1px var(--chosen-line) }
+.sounds [aria-checked=true], .seg [aria-checked=true]::before, .chips [aria-pressed=true], .rowmain[aria-pressed=true], .strip .name[aria-pressed=true] { background: var(--chosen); color: var(--ink); box-shadow: inset 0 0 0 1px var(--chosen-line) }
+/* In a row of options it is a layer under the words, so that it can slide over from the last one. */
+.seg [aria-checked=true] { color: var(--ink); z-index: 1; }
+.seg [aria-checked=true]::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--r); transform-origin: 0 0; animation: slide .25s var(--out-ease); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 @media (max-width: 400px) { nav { gap: 0; } }
@@ -522,7 +531,7 @@ input[type=range].fader::-moz-range-thumb { width: 32px; height: 16px; border-ra
 /* One on the page itself has an outline. */
 .btns > :is(button, .btn):not(.quiet, .big, [aria-pressed=true]) { box-shadow: inset 0 0 0 1px var(--line); }
 .subnav .seg { background: var(--deep); border: 1px solid var(--edge); border-radius: var(--r); padding: 8px; flex-wrap: nowrap; }
-.subnav .seg button:not([aria-checked=true]) { background: transparent; box-shadow: none; }
+.subnav .seg button { background: transparent; box-shadow: none; }
 :is(.card, .block) h3 { color: var(--ink); font-size: var(--f2); letter-spacing: var(--s2); font-weight: 700; border-top: 1px solid var(--edge); padding-top: 16px; margin-top: 8px; }
 .pagetitle { display: none; }
 @media (min-width: 960px) and (min-height: 560px) {
