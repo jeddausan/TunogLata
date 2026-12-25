@@ -33,6 +33,16 @@ export const NO_CHORD = -1
 export const chordName = (c: number, k: Key | null) => (c < 0 ? 'No chord' : spell(Math.floor(c / T), k) + CHORD_TYPES[c % T].suffix)
 export const chordNotes = (c: number) => (c < 0 ? [] : CHORD_TYPES[c % T].notes.map(n => (Math.floor(c / T) + n) % 12))
 
+/** The chords songs in this key use most, the most common first. A guess from the key alone, not the song's chart. */
+export const likelyChords = (k: Key) => (k.minor ? [[0, 1], [8, 0], [3, 0], [10, 0], [5, 1], [7, 1], [7, 0]] : [[0, 0], [7, 0], [9, 1], [5, 0], [2, 1], [4, 1]]).map(([up, type]) => ((k.root + up) % 12) * T + type)
+/** Whether a heard chord is this likely one, whatever was added to it: Am7 is still Am. */
+export function fits(heard: number, likely: number) {
+  if (heard < 0 || Math.floor(heard / T) !== Math.floor(likely / T)) return false
+  const third = CHORD_TYPES[heard % T].notes.find(n => n === 3 || n === 4)
+  return third === undefined || CHORD_TYPES[likely % T].notes.includes(third)
+}
+export const sameNotes = (a: Key, b: Key) => scaleOf(a).every(n => scaleOf(b).includes(n))
+
 // ---- Spectrum ----
 
 export class Spectrum {

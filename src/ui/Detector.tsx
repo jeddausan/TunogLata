@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { LiveHarmony, alternatives, chordName, chordNotes, keyName, scaleOf, spell, type Key } from '../lib/harmony'
+import { LiveHarmony, alternatives, chordName, chordNotes, fits, keyName, likelyChords, sameNotes, scaleOf, spell, type Key } from '../lib/harmony'
+import { clampBpm } from '../lib/rhythm'
+import { readSong } from '../lib/songkey'
 import { micProblem, openMic, release, takeOver, type Mic } from '../lib/audio'
 import { useWakeLock } from '../lib/wake'
 import { useFrame, useStore } from './kit'
@@ -7,7 +9,9 @@ import { useFrame, useStore } from './kit'
 export const ScaleNotes = ({ k }: { k: Key }) => <div className="notes" aria-label={`Notes of ${keyName(k)}`}>{scaleOf(k).map((n, i) => <span key={n} className={i ? '' : 'root'}>{spell(n, k)}</span>)}</div>
 
 export function Detector() {
-  const { data, go } = useStore()
+  const { data, set, go, say, open } = useStore()
+  // A song picked in the search: its published key is known before anything is heard.
+  const [song] = useState(() => readSong(open))
   const [mic, setMic] = useState<Mic | null>(null)
   const [error, setError] = useState('')
   const [chord, setChord] = useState(-1)
@@ -42,19 +46,30 @@ export function Detector() {
     const k = live.current.key()
     if (k) { const next = [k[0], ...alternatives(k)]; if (!keys || next.some((x, i) => keyName(x) !== keyName(keys[i]))) setKeys(next) }
   })
-  const key = keys?.[0] ?? null
+  const heard = keys?.[0] ?? null, key = song?.key ?? heard
 
   return (
     <section className="page">
+      {song && <div className="block songkey">
+        <div className="between"><div><h2>{song.title}</h2><small>{song.artist}</small></div><button className="quiet" onClick={() => go('songs/play')}>Another song</button></div>
+        <div className="info"><div><small>Key</small><strong>{song.key ? keyName(song.key) : 'Not listed'}</strong></div><div><small>Tempo</small><strong>{song.bpm ? `${song.bpm} bpm` : 'Not listed'}</strong></div></div>
+        {song.bpm && <button onClick={() => { const bpm = clampBpm(song.bpm!); set(d => ({ metro: { ...d.metro, bpm } })); say(`Metronome set to ${bpm} bpm`) }}>Use this tempo in Metronome</button>}
+        <small>Key and tempo from <a href={song.page} target="_blank" rel="noopener">GetSongBPM</a></small>
+      </div>}
       <div className="found">
         <span>Chord now</span>
         <strong className={chord < 0 ? 'none' : ''}>{chord < 0 ? '–' : chordName(chord, key)}</strong>
         <p>{chord < 0 ? (mic ? 'Listening. Play or play back some chords.' : 'Hold your phone near the music.') : `Notes: ${chordNotes(chord).map(n => spell(n, key)).join(', ')}`}</p>
       </div>
+      {key && <div className="block"><h2>Likely chords in {keyName(key)}</h2>
+        <div className="chips static likely">{likelyChords(key).map(c => <span key={c} className={fits(chord, c) ? 'now' : past.some(p => fits(p, c)) ? 'heard' : ''}>{chordName(c, key)}</span>)}</div>
+        <p className="hint">Chords that often fit this key, not the song’s own chart. {past.length ? 'Brighter ones were heard.' : 'Listen to find the ones it really uses.'}</p>
+        {song?.key && heard && !sameNotes(song.key, heard) && <p className="hint">This sounds more like {keyName(heard)}. It may be a live or retuned version, so trust what you hear.</p>}
+      </div>}
       <div className="found key new">
-        <span>Key</span>
-        <strong className={key ? '' : 'none'}>{key ? keyName(key) : '–'}</strong>
-        {key ? <><ScaleNotes k={key} /><p>Could also be {keys!.slice(1).map(keyName).join(' or ')}.</p></> : <p>Needs about 5 seconds of music. It gets surer the longer it listens.</p>}
+        <span>{song ? 'Key heard' : 'Key'}</span>
+        <strong className={heard ? '' : 'none'}>{heard ? keyName(heard) : '–'}</strong>
+        {heard ? <><ScaleNotes k={heard} /><p>Could also be {keys!.slice(1).map(keyName).join(' or ')}.</p></> : <p>Needs about 5 seconds of music. It gets surer the longer it listens.</p>}
       </div>
       {past.length > 0 && <><h2>Chords heard</h2><div className="chips static">{past.map((c, i) => <span key={i}>{chordName(c, key)}</span>)}</div></>}
       {error && <p className="error" role="alert">{error}</p>}

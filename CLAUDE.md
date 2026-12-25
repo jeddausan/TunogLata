@@ -42,6 +42,7 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 - **iPhone audio:** sound must start from a tap. The count-in plays and pauses the song during the tap so that it may start later (`unlock` in `src/ui/PlayAlong.tsx`).
 - **One microphone:** phones silence the first stream when a second opens. Always go through `openMic`, which shares one (`borrowInput` in `src/lib/input.ts`).
 - **Click with a song:** mixed into the recording (`src/lib/beats.ts`), not played beside it, so it cannot drift. It assumes four beats to a bar.
+- **Keys of searched songs:** GetSongBPM gives key and tempo, never chords (`src/lib/songkey.ts`). Its key goes in the address, because a header is refused from a website. It requires the links back to it (Settings, results, README, `index.html`): removing them closes the account. Likely chords come from the key alone, so always call them likely.
 - **YouTube:** plays only in its own player. The app cannot hear it, so there are no chords, key change, bass level or click. Speeds are 50, 75, 100 and 125%. Never download its audio.
 - **Audius:** no key needed. Songs are held in memory only, never saved, and the artist is always credited with a link.
 
@@ -51,6 +52,7 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 - The count-in starting a song by itself on an iPhone.
 - Tuner, recorder timing and exercise scoring with a real bass.
 - The Band tab (mixer, inputs and outputs, recording) on real phones, instruments and the real pairing service.
+- Key and tempo of searched songs: needs the repository variable `GETSONG_KEY` (see the README), then a new publish run. Built from the service's documentation and never tried with a real key.
 - YouTube results inside the app: needs the repository variable `YOUTUBE_KEY` (see the README), then a new publish run.
 
 ## Ideas offered, not approved
