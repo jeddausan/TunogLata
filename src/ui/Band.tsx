@@ -8,7 +8,7 @@ import { useWakeLock } from '../lib/wake'
 import type { Song } from '../lib/store'
 import { SheetText } from './Songbook'
 import { Sheet, useStore } from './kit'
-import { isLive, isMetering, livePeak, meterTake } from '../lib/live'
+import { isLive, isTaping, livePeak, meterTake, watchInput } from '../lib/live'
 import { canPickOutput, listInputs, listOutputs } from '../lib/input'
 import type { Channel, Device, Devices } from '../lib/band'
 import { LIMIT_SECS, collect, split, takeProject } from '../lib/mixer'
@@ -306,16 +306,20 @@ export function BandProvider({ click, children }: { click: Click4Band; children:
     const id = setInterval(tell, 3000)
     return () => clearInterval(id)
   }, [role, myName, allowSound, allowRecord, data.fx, data.monitor, data.delay, data.strip, data.input, data.output, devices])
+  // A member who may be recorded has a working meter before the take, on every screen.
+  useInputMeter(role === 'follow' && allowRecord)
   // Followers also send how loud their instrument is, for the leader's meters.
   useEffect(() => {
     if (role !== 'follow') return
     // Sampled often and sent as the loudest of each quarter second, so short notes still show.
     let was = false, top = -100, n = 0
     const id = setInterval(() => {
-      top = Math.max(top, livePeak())
+      // Levels go to the leader only from a member who is listening, recording or has said yes to being recorded.
+      const on = isLive() || isTaping() || allow.current.record
+      if (on) top = Math.max(top, livePeak())
       if (++n % 5) return
-      if (isMetering() || was) link.current?.send({ t: 'peak', db: top })
-      was = isMetering() || top > -100; top = -100 // so the last thing sent is silence
+      if (on || was) link.current?.send({ t: 'peak', db: top })
+      was = on || top > -100; top = -100 // so the last thing sent is silence
     }, 50)
     return () => clearInterval(id)
   }, [role])
@@ -390,3 +394,17 @@ export function BandChip({ onOpen }: { onOpen: () => void }) {
   return <button className="stopclick" onClick={onOpen}>{band.recording ? 'Recording' : band.role === 'lead' ? `Band ${band.code}` : band.bpm ? `Band ${band.bpm} bpm` : 'In a band'}</button>
 }
 
+
+/** Keeps the peak meter listening while `on` and the app is in front. */
+export function useInputMeter(on: boolean) {
+  useEffect(() => {
+    if (!on) return
+    let stop: (() => void) | null = null
+    const see = () => { if (document.visibilityState === 'visible') stop ??= watchInput(); else { stop?.(); stop = null } }
+    const wake = () => { audio() } // some phones only start listening after a tap
+    see()
+    document.addEventListener('visibilitychange', see)
+    document.addEventListener('pointerdown', wake)
+    return () => { document.removeEventListener('visibilitychange', see); document.removeEventListener('pointerdown', wake); stop?.() }
+  }, [on])
+}
