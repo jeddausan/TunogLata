@@ -106,8 +106,8 @@ export function BandScreen() {
 function Channel({ m, picked, onPick, change, sound, solo }: { m: Member; picked: boolean; onPick: () => void; change: (c: Change) => void; sound: (c: Partial<Fx>) => void; solo?: () => void }) {
   const band = useBand()
   const strip = (c: Partial<StripSettings>) => change({ strip: { ...m.strip, ...c } })
-  const dial = (tone: string, label: string, value: number, min: number, max: number, step: number, text: string, to: (v: number) => void) =>
-    <div className={`dial ${tone}`}><small>{label} <b>{text}</b></small><Knob label={`${m.name}, ${label}`} min={min} max={max} step={step} value={value} show={text} onChange={to} /></div>
+  const dial = (label: string, value: number, min: number, max: number, step: number, text: string, to: (v: number) => void) =>
+    <div className="dial"><small>{label} <b>{text}</b></small><Knob label={`${m.name}, ${label}`} min={min} max={max} step={step} value={value} show={text} onChange={to} /></div>
   const device = (label: string, value: string, list: { id: string; name: string }[], to: (id: string) => void) =>
     <label className="mini">{label}<select aria-label={`${m.name}, ${label}`} disabled={!!m.locked} value={list.some(d => d.id === value) ? value : ''} onChange={e => to(e.target.value)}>
       <option value="">Default</option>{list.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -122,12 +122,12 @@ function Channel({ m, picked, onPick, change, sound, solo }: { m: Member; picked
         {solo && <button aria-pressed={m.strip.solo} onClick={solo}>Solo</button>}
         <button aria-pressed={m.strip.pad} onClick={() => strip({ pad: !m.strip.pad })}>Pad</button>
         <button aria-pressed={m.strip.lowcut} onClick={() => strip({ lowcut: !m.strip.lowcut })}>Low cut</button>
-        {dial('red', 'Gain', m.strip.gain, -12, 24, 1, signed(m.strip.gain), gain => strip({ gain }))}
-        {dial('green', 'High', m.strip.high, -15, 15, 1, signed(m.strip.high), high => strip({ high }))}
-        {dial('green', 'Mid', m.strip.mid, -15, 15, 1, signed(m.strip.mid), mid => strip({ mid }))}
-        {dial('green', 'Low', m.strip.low, -15, 15, 1, signed(m.strip.low), low => strip({ low }))}
-        {dial('yellow', 'FX', m.fx.reverb.on ? m.fx.reverb.mix : 0, 0, 100, 2, `${m.fx.reverb.on ? m.fx.reverb.mix : 0}%`, mix => sound({ reverb: { ...m.fx.reverb, on: mix > 0, mix } }))}
-        {dial('blue', 'Pan', m.strip.pan, -100, 100, 10, side(m.strip.pan), pan => strip({ pan }))}
+        {dial('Gain', m.strip.gain, -12, 24, 1, signed(m.strip.gain), gain => strip({ gain }))}
+        {dial('High', m.strip.high, -15, 15, 1, signed(m.strip.high), high => strip({ high }))}
+        {dial('Mid', m.strip.mid, -15, 15, 1, signed(m.strip.mid), mid => strip({ mid }))}
+        {dial('Low', m.strip.low, -15, 15, 1, signed(m.strip.low), low => strip({ low }))}
+        {dial('FX', m.fx.reverb.on ? m.fx.reverb.mix : 0, 0, 100, 2, `${m.fx.reverb.on ? m.fx.reverb.mix : 0}%`, mix => sound({ reverb: { ...m.fx.reverb, on: mix > 0, mix } }))}
+        {dial('Pan', m.strip.pan, -100, 100, 10, side(m.strip.pan), pan => strip({ pan }))}
         <div className="chfader">
         <Meter name={m.name} read={() => (m.you ? livePeak() : band.peaks[m.id] ?? -100)} />
         <input type="range" className="fader" aria-label={`${m.name}, volume`} min={0} max={200} step={5} value={m.level} onChange={e => change({ level: Number(e.target.value) })} />

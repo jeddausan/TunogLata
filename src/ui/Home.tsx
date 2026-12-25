@@ -22,7 +22,7 @@ export const ICONS: Record<string, string> = {
 const Scale = () => <svg className="strip-scale" viewBox="0 0 244 40" preserveAspectRatio="none" aria-hidden="true">
   <path d={Array.from({ length: 41 }, (_, i) => { const h = i % 10 === 0 ? 10 : i % 5 === 0 ? 7 : 4; return `M${2 + i * 6} ${20 - h}V${20 + h}` }).join('')} /><path className="mid" d="M122 4V36" /></svg>
 
-/** The bar as set in Metronome: accents in blue, silent beats hollow. It follows the click while it runs. */
+/** The bar as set in Metronome: accents in the accent colour, silent beats hollow. It follows the click while it runs. */
 function Beats({ metro, beats }: { metro: MetroControl; beats: MetroConfig['beats'] }) {
   const [at, setAt] = useState(-1)
   useFrame(metro.playing, () => setAt(metro.now()?.beat ?? -1))
@@ -61,7 +61,7 @@ export function Home({ metro, timer }: { metro: MetroControl; timer: TimerContro
             {l.items.map(t => <button key={t.to} onClick={() => go(t.to)}><Icon d={ICONS[t.to]} /><span><strong>{t.name}</strong><small>{t.note}</small></span></button>)}
           </div>)}
         </div>
-        <button className="pinbtn" onClick={() => setPinning(true)}><Icon d="M12 5v14M5 12h14" />Choose pinned tools</button>
+        <button className="pinbtn" onClick={() => setPinning(true)}>Choose pinned tools</button>
       </>}
       {pinning && <Sheet menu title="Pin tools" onClose={() => setPinning(false)}>
         {tools.map(t => <Toggle key={t.to} label={t.name} on={data.pins.includes(t.to)} onChange={on => set(d => ({ pins: on ? [...d.pins, t.to] : d.pins.filter(x => x !== t.to) }))} />)}

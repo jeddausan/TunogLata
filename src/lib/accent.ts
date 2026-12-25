@@ -18,6 +18,6 @@ export function accent(hue: number) {
 /** null puts back the app's own orange. */
 export function applyAccent(hue: number | null, style: CSSStyleDeclaration = document.documentElement.style) {
   const c = hue === null ? null : accent(hue)
-  const vars = { '--main': c?.main, '--ring': c?.main, '--sel': c?.main, '--tint': c && `${c.main}59`, '--chord': c?.soft }
+  const vars = { '--main': c?.main, '--tint': c && `${c.main}59`, '--chord': c?.soft }
   for (const [k, v] of Object.entries(vars)) if (v) style.setProperty(k, v); else style.removeProperty(k)
 }

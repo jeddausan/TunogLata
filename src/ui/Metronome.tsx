@@ -80,7 +80,7 @@ export function Metronome({ ctl }: { ctl: MetroControl }) {
       </div>
       <p className="hint">{live?.silent ? 'Silent bar: keep counting' : 'Turn the ring to set the tempo. Tap a beat for accent, normal or off.'}</p>
       <div className="two new">
-        <button className="tile" {...tapProps}><Icon d={TAP} />Tap Tempo</button>
+        <button {...tapProps}>Tap Tempo</button>
         <Pick label="Time" value={m.meter} onChange={v => { const x = METERS.find(x => x.name === v); if (x) change({ meter: x.name, beats: x.beats }) }}>
           {m.meter === 'custom' && <option value="custom">{m.beats.length} beats</option>}
           {METERS.map(x => <option key={x.name}>{x.name}</option>)}

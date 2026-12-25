@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Mic } from '../lib/audio'
 import { useFrame } from './kit'
 
-/** The sound itself, live: orange while tuning, teal in tune, a quiet line when nothing is playing. */
+/** The sound itself, live: orange while tuning, green in tune, a quiet line when nothing is playing. */
 export function Wave({ mic, state }: { mic: Mic | null; state: 'idle' | 'on' | 'ok' }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const buf = useRef(new Float32Array(4096))
@@ -13,7 +13,7 @@ export function Wave({ mic, state }: { mic: Mic | null; state: 'idle' | 'on' | '
     const dpr = Math.min(3, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight
     if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr) }
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h)
-    const css = getComputedStyle(c), good = css.getPropertyValue('--good').trim(), main = css.getPropertyValue('--ring').trim()
+    const css = getComputedStyle(c), good = css.getPropertyValue('--good').trim(), main = css.getPropertyValue('--main').trim()
     const g = x.createLinearGradient(0, 0, w, 0)
     g.addColorStop(0, good); g.addColorStop(1, state === 'ok' ? good : main)
     const n = 2048
