@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest'
 const css = readFileSync('src/style.css', 'utf8')
 
 describe('spacing rules', () => {
-  it('uses only 8, 16 and 24 for padding, margins and gaps', () => {
+  it('uses only 4, 8, 16, 24 and 48 for padding, margins and gaps', () => {
     const bad: string[] = []
     for (const m of css.matchAll(/(?:^|[;{]\s*)((?:padding|margin|gap|row-gap|column-gap)[a-z-]*)\s*:\s*([^;}]+)/gm)) {
       // Totals built from the nav and dock heights are sums of scale values, so skip calc().
       const value = m[2].replace(/calc\((?:[^()]|\([^()]*\))*\)/g, '')
-      for (const px of value.matchAll(/-?[\d.]+px/g)) if (!['0px', '8px', '16px', '24px', '-8px'].includes(px[0])) bad.push(`${m[1]}: ${m[2].trim()}`)
+      for (const px of value.matchAll(/-?[\d.]+px/g)) if (!['0px', '4px', '8px', '16px', '24px', '48px'].includes(px[0].replace('-', ''))) bad.push(`${m[1]}: ${m[2].trim()}`)
     }
-    expect(bad.filter(b => b !== 'padding-right: 40px')).toEqual([]) // room for the select arrow
+    expect(bad).toEqual([])
   })
   it('gives every button a 48px touch area', () => {
     // 40px to look at, plus 4px of touch area above and below.
@@ -24,18 +24,59 @@ describe('colors', () => {
   const v = (n: string) => css.match(new RegExp(`--${n}: (#[0-9a-f]{6})`))![1]
   const light = (hex: string) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
   it('keeps text readable', () => {
-    for (const [text, back] of [['ink', 'bg'], ['ink', 'panel'], ['dim', 'bg'], ['dim', 'panel'], ['dim', 'raise'], ['dark', 'main'], ['on-live', 'live'], ['on-good', 'good'], ['on-rec', 'rec'], ['on-warn', 'warn'], ['chord', 'deep'], ['on-nav', 'card'], ['on-nav', 'nav-bg'], ['ink', 'nav-bg'], ['dim', 'nav-bg'], ['dim', 'card'], ['blue', 'bg'], ['on-pad', 'kick'], ['on-pad', 'snare'], ['on-pad', 'clap']]) {
+    for (const [text, back] of [['ink', 'bg'], ['ink', 'panel'], ['dim', 'bg'], ['dim', 'panel'], ['dim', 'raise'], ['dark', 'main'], ['on-live', 'live'], ['on-good', 'good'], ['on-rec', 'rec'], ['on-warn', 'warn'], ['chord', 'deep'], ['ink', 'chosen'], ['ink', 'raise'], ['main', 'card'], ['main', 'raise'], ['warn', 'raise'], ['good', 'card'], ['ink', 'nav-bg'], ['dim', 'nav-bg'], ['dim', 'card'], ['on-tone', 'tone']]) {
       const [a, b] = [light(v(text)), light(v(back))].sort((x, y) => y - x)
       expect((a + 0.05) / (b + 0.05), `${text} on ${back}`).toBeGreaterThanOrEqual(4.5)
     }
   })
 })
 
-describe('the two colors with a job', () => {
-  it('blue shows where you are, whatever accent was chosen', () => {
-    const accent = readFileSync('src/lib/accent.ts', 'utf8')
-    expect(accent).not.toMatch(/'--(nav-on|on-nav|blue)'/)
-    expect(css).toMatch(/nav \[aria-current\][^{]*\{[^}]*var\(--blue\)/)
+const root = css.slice(css.indexOf(':root {'), css.indexOf('\n}')), rest = css.slice(css.indexOf('\n}'))
+const page = readFileSync('index.html', 'utf8')
+
+describe('type', () => {
+  it('has one scale', () => {
+    expect([...root.matchAll(/--f\d: (\d+)px/g)].map(m => Number(m[1]))).toEqual([12, 14, 16, 20, 28, 48, 72, 112])
+    const sizes = [...rest.matchAll(/font-size:\s*([^;}]+)/g)].map(m => m[1].replace(' !important', '').trim())
+    expect(sizes.length).toBeGreaterThan(20)
+    expect(sizes.filter(v => v !== 'inherit' && !/^var\(--f[1-8]\)$/.test(v))).toEqual([])
+    for (const m of page.matchAll(/font: [\d]+ (\d+)px/g)) expect([12, 14, 16, 20, 28, 48]).toContain(Number(m[1]))
+  })
+  it('has three weights', () => {
+    const weights = [...(css + page).matchAll(/font-weight:\s*(\w+)|font: (\d+) /g)].map(m => m[1] ?? m[2])
+    expect(weights.length).toBeGreaterThan(20)
+    expect([...new Set(weights)].sort()).toEqual(['500', '600', '700'])
+  })
+  it('leaves no size or weight to the browser', () => {
+    // Browsers draw bold inside bold at 900, and small text at 83% of what is around it.
+    expect(rest).toMatch(/\nb, strong \{ font-weight: 700; \}/); expect(rest).toMatch(/\nsmall \{ font-size: var\(--f1\); \}/)
+  })
+})
+
+describe('one accent', () => {
+  it('names no second accent', () => {
+    expect(css).not.toMatch(/--(blue|nav-on|on-nav|sel|kick|snare|hat|open|clap|low)\b/)
+    expect(readFileSync('src/lib/multi.ts', 'utf8')).not.toMatch(/color:/)
+  })
+  it('shows where you are without it', () => {
+    for (const m of rest.matchAll(/nav[^{}]*\[aria-current\][^{]*\{([^}]*)\}/g)) expect(m[1]).not.toContain('--main')
+    expect(rest).toMatch(/nav \[aria-current\]/)
+  })
+  it('takes every color from a token', () => { expect([...rest.matchAll(/#[0-9a-f]{3,8}\b/gi)].map(m => m[0]).filter(c => c !== '#splash')).toEqual([]) })
+})
+
+describe('corners and shadows', () => {
+  it('has one radius family', () => {
+    expect(root).toContain('--r: 8px; --r-s: 4px; --r-full: 999px')
+    const parts = [...rest.matchAll(/border-radius:\s*([^;}]+)/g)].flatMap(m => m[1].replace(' !important', '').trim().split(' '))
+    expect(parts.filter(v => !['0', 'var(--r)', 'var(--r-s)', 'var(--r-full)'].includes(v))).toEqual([])
+  })
+  it('has soft, tight shadows', () => {
+    const drawn = [...css.matchAll(/(?:--lift|box-shadow): (?:[^;}]*, )?(?:-?\d+px|0) (?:-?\d+px|0) (\d+)px (?:var\(--shade\))/g)].map(m => Number(m[1]))
+    expect(drawn.length).toBeGreaterThan(0)
+    for (const blur of drawn) expect(blur).toBeLessThanOrEqual(16)
+    expect(parseInt(css.match(/--shade: #000000([0-9a-f]{2})/)![1], 16) / 255).toBeLessThanOrEqual(0.3)
+    for (const m of css.matchAll(/[^-]blur\((\d+)px\)/g)) expect(Number(m[1])).toBeLessThanOrEqual(8)
   })
   it('has no glowing edges', () => {
     // A shadow with no offset and a soft edge is a glow.

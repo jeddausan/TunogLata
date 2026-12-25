@@ -20,12 +20,21 @@ React, TypeScript, Vite, vite-plugin-pwa, vitest, Web Audio. No server, accounts
 
 ## Design rules
 
-- The look follows the laptop picture Jed sent (December 2026): near-black navy page, slate-navy cards with a thin border, blue and orange each with one job. Dark only, no cream look, font Inter. Keep the UI compact and the header fixed.
-- Blue (`--blue`) is where you are and what is chosen: the current tool, tab, accented beat, daily goal. Orange (`--main`, default `#FF7A4F`) is what acts, plays or is switched on. Settings changes only the orange, never the blue. No colour sweeps or glows. Buttons on cards are a shade lighter than the card.
+Jed's seven rules (December 2026) come first. Every new screen follows them, and `tests/spacing.test.ts` checks them:
+
+1. **Spacing scale:** only 4, 8, 16, 24 and 48px. 4 between a label and its control, 8 inside a group, 16 for card padding and the page margin, 24 between groups, 48 at the end of a page.
+2. **One typeface, three weights, one type scale:** Inter at 500, 600 and 700. Sizes come from the tokens `--f1` to `--f8` (12, 14, 16, 20, 28, 48, 72, 112px); the last two are only for the tuner's note. The stage text follows the size the user picked, and tab uses a monospace font only so its columns line up.
+3. **Neutral base and one accent:** near-black navy page, slate-navy cards, light text. Orange (`--main`, default `#FF7A4F`, changed in Settings) is the only accent: what acts, plays or is switched on. Where you are and what is chosen is neutral: a lighter fill with a light border (`--chosen`, `--chosen-line`). Red (recording, clipping, errors) and green (in tune, right, a good level) are signals, never decoration. No colour per track, drum or knob.
+4. **Soft shadows:** one shadow (`--lift`), only on what floats above the page. Small blur, low opacity. No glows.
+5. **One radius family:** `--r` (8px) for cards, controls and pop-ups, `--r-s` (4px) for small marks inside them, `--r-full` for round controls.
+6. **Icons for recognition, not decoration:** the bars, the tool list, transport buttons, instruments and warnings. No icon beside words that already say it.
+7. **Align to a visible grid, every time:** parts of a screen share the same left and right edges. On a laptop the top search, tabs, bottom buttons and cards all sit on the two-column (Home: four-column) grid.
+
+- Dark only, no cream look. Keep the UI compact and the header fixed. No colour sweeps. Buttons on cards are a shade lighter than the card. Colours in components come only from the tokens at the top of `src/style.css`.
 - The logo (`public/mark.svg`) is redrawn from the same picture: a light gray pick with a guitar. The app icons and `public/launch/` pictures are drawn from it, so change them together.
 - Laptop: search is in the top bar (Ctrl K or ⌘K, `TopSearch` in `src/ui/Finder.tsx`) and Settings is also at the bottom of the side menu. Phone: search is on Home.
-- Spacing: only 8, 16 and 24px. 8px inside a group, 24px between groups. One margin for everything. Equal padding on every side of a card. 8px between buttons.
-- Cards and buttons in one group are the same size (Jed's rule): equal heights in a row, equal widths, 8px corners. Only pop-ups have 16px corners.
+- One margin for everything. Equal padding on every side of a card. 8px between buttons.
+- Cards and buttons in one group are the same size (Jed's rule): equal heights in a row, equal widths.
 - Buttons need a 48px touch area. Most are drawn 40px tall with an invisible 4px extension, because the first version looked too big on a phone.
 - Animation: always ease-out, never linear. 200 to 300ms. List items appear a few milliseconds apart. Buttons press to 0.96 and spring back. Menus open from the button tapped.
 - Wide screens (960px and up, at least 560px tall): the tools are a side menu and screens marked `split` show two `.col` columns. Below that, the phone layout; check both.

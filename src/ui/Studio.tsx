@@ -310,7 +310,7 @@ export function Studio({ band = false }: { band?: boolean }) {
       {error && <p className="error" role="alert">{error}</p>}
       {p.tracks.map(t => {
         const k = KINDS.find(k => k.id === t.kind)!, b = sound.current.get(t.id), hot = state === 'record' && run.current?.armed === t.id
-        return <div className="track-card new" key={t.id} data-loaded={loaded} style={{ '--c': `var(--${k.color})` } as React.CSSProperties}>
+        return <div className="track-card new" key={t.id} data-loaded={loaded}>
           <div className="trackhead"><Icon d={k.icon} /><input aria-label="Track name" value={t.name} maxLength={40} onChange={e => track(t.id, { name: e.target.value })} /></div>
           <div className="trackbtns"><button aria-pressed={t.mute} onClick={() => track(t.id, { mute: !t.mute })}>Mute</button><button aria-pressed={t.solo} onClick={() => track(t.id, { solo: !t.solo })}>Solo</button>
             {!band && <button className="arm" aria-pressed={arm === t.id} aria-label={`Record on ${t.name}`} disabled={busy} onClick={() => setArm(t.id)}><i /></button>}</div>
@@ -323,7 +323,7 @@ export function Studio({ band = false }: { band?: boolean }) {
           <div className="between vol"><input type="range" aria-label={`${t.name} volume`} min={0} max={100} value={Math.round(t.volume * 100)} style={{ '--fill': `${t.volume * 100}%` } as React.CSSProperties} onChange={e => track(t.id, { volume: Number(e.target.value) / 100 })} />{!busy && <Delete label="✕" what={t.name} onDelete={() => dropTrack(t)} />}</div>
         </div>
       })}
-      <div className="btns new"><button onClick={() => { projects.all().then(l => setAll(l.filter(mine))).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || (!length && !editing)} aria-pressed={editing} onClick={() => setEditing(!editing)}>Edit</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button><button disabled={busy || !length} onClick={() => void mixdown(true)}>Final mix</button>{!band && <button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button>}</div>
+      <div className={band ? 'btns new' : 'btns new five'}><button onClick={() => { projects.all().then(l => setAll(l.filter(mine))).catch(() => {}); setMenu(true) }} disabled={busy}>{p.name}</button><button disabled={busy || (!length && !editing)} aria-pressed={editing} onClick={() => setEditing(!editing)}>Edit</button><button disabled={busy || !length} onClick={() => void mixdown()}>Save mix</button><button disabled={busy || !length} onClick={() => void mixdown(true)}>Final mix</button>{!band && <button disabled={busy} onClick={() => setAdding(true)}>+ Add Track</button>}</div>
       {editing && length > 0 && <Editor tracks={p.tracks} length={length} range={range} onRange={setRange} onSound={reshape} onTrack={tweak} onPlay={playPart} onUndo={history.current.length ? undo : null} onRedo={redo} busy={busy} status={status} />}
       <p className="hint">{band ? 'Tap the name above to open another take.' : `${data.delay === null ? 'Tracks line up best after the sound delay check in Practice, Exercises. ' : ''}Use headphones, so the other tracks stay out of the new one.`}</p>
       {list.length > 0 && <h2>Mixes and takes</h2>}
@@ -339,6 +339,7 @@ export function Studio({ band = false }: { band?: boolean }) {
         <button className="round" aria-label="Play" disabled={!length || state !== 'idle'} onClick={play}><Icon d={PLAY} /></button>
         <button className="round" aria-label="Pause" disabled={state !== 'play' && state !== 'record'} onClick={pause}><Icon d="M8 6v12M16 6v12" /></button>
         <button className="round" aria-label="Back to start" disabled={state === 'record'} onClick={() => seek(0)}><Icon d="M12 6v12l-8-6zM20 6v12l-8-6z" /></button>
+        {!band && <span className="gap" />}
         {!band && <button className="clickbtn" role="switch" aria-checked={click} onClick={() => setClick(!click)}><small>Click</small>{click ? 'On' : 'Off'}</button>}
       </div>
       {adding && <Sheet menu title="Add Track" onClose={() => setAdding(false)}>{KINDS.map(k => <button key={k.id} className="rowmain kind" onClick={() => { const t = make(k.id, p.tracks.filter(t => t.kind === k.id).length); edit(x => ({ ...x, tracks: [...x.tracks, t] })); setArm(t.id); setAdding(false) }}><strong><Icon d={k.icon} />{k.name}</strong></button>)}</Sheet>}

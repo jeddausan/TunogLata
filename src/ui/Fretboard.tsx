@@ -11,7 +11,7 @@ import { Icon, PLAY, Pick, STOP, Seg, Sheet, Stepper, Toggle, useFrame, useStore
 import { Neck } from './Neck'
 
 export const useTuning = () => { const { data } = useStore(); return [...TUNINGS, ...data.customTunings].find(t => t.id === data.tuningId) ?? TUNINGS[0] }
-const SPEAKER = 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11', ROWS = 7
+const ROWS = 7
 
 export function Fretboard() {
   const { data, set, go } = useStore()
@@ -87,7 +87,7 @@ export function Fretboard() {
       {chord && <p className="hint">Circles with numbers are the chord: which finger to use, O for an open string. The brightest one is the root. Gray notes are the rest of the scale.</p>}
       </div>
       <div className="col">
-      {chord && <div className="block new"><h2>Chord voicings</h2><div className="sounds">{VOICINGS.map(v => <button key={v.id} role="radio" aria-checked={voice === v.id} onClick={() => { setVoice(v.id); strum(v.id) }}>{v.name}<Icon d={SPEAKER} /></button>)}</div></div>}
+      {chord && <div className="block new"><h2>Chord voicings</h2><div className="sounds words">{VOICINGS.map(v => <button key={v.id} role="radio" aria-checked={voice === v.id} onClick={() => { setVoice(v.id); strum(v.id) }}>{v.name}</button>)}</div></div>}
       <div className="block"><div className="between"><h2>Progression</h2><button className="round" aria-label={playing ? 'Stop progression' : 'Play progression'} disabled={!data.prog.length} onClick={jam}><Icon d={playing ? STOP : PLAY} /></button></div>
         <div className="prog">{data.prog.map((c, i) => <button key={i} className={step === i ? 'now' : ''} aria-label={`${text(chords[c])}, tap to remove`} onClick={() => set(d => ({ prog: d.prog.filter((_, k) => k !== i) }))}>{text(chords[c])}</button>)}{data.prog.length < 16 && <button className="add" aria-label="Add a chord" onClick={() => setAdding(true)}>+</button>}</div>
         <small>Tap a chord to remove it.</small>

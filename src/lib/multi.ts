@@ -1,12 +1,12 @@
 /** Multi-track recording: what a track holds, and how takes join together. */
 export type Kind = 'bass' | 'guitar' | 'vocals' | 'keys' | 'drums' | 'other'
-export const KINDS: { id: Kind; name: string; color: string; icon: string }[] = [
-  { id: 'bass', name: 'Bass', color: 'kick', icon: 'M4 20l7-7M11 9l4 4M15 3l6 6-6 6-6-6zM5 15a3 3 0 1 0 4 4' },
-  { id: 'guitar', name: 'Acoustic Guitar', color: 'clap', icon: 'M14 10l6-6M18 3l3 3M10 9a4 4 0 0 1 5 5c-1 1-3 1-3 3a4 4 0 1 1-5-5c2 0 2-2 3-3z' },
-  { id: 'vocals', name: 'Lead Vocals', color: 'open', icon: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4' },
-  { id: 'keys', name: 'Synth Pad / Keys', color: 'kick', icon: 'M3 5h18v14H3zM8 5v14M13 5v14M18 5v14M8 12h0' },
-  { id: 'drums', name: 'Drums', color: 'snare', icon: 'M4 9c0-2 3.600-3.500 8-3.500S20 7 20 9s-3.600 3.500-8 3.500S4 11 4 9zM4 9v7c0 2 3.600 3.500 8 3.500s8-1.500 8-3.500V9' },
-  { id: 'other', name: 'Track', color: 'hat', icon: 'M4 12h2l2-6 3 12 3-15 3 12 1.500-3H21' },
+export const KINDS: { id: Kind; name: string; icon: string }[] = [
+  { id: 'bass', name: 'Bass', icon: 'M4 20l7-7M11 9l4 4M15 3l6 6-6 6-6-6zM5 15a3 3 0 1 0 4 4' },
+  { id: 'guitar', name: 'Acoustic Guitar', icon: 'M14 10l6-6M18 3l3 3M10 9a4 4 0 0 1 5 5c-1 1-3 1-3 3a4 4 0 1 1-5-5c2 0 2-2 3-3z' },
+  { id: 'vocals', name: 'Lead Vocals', icon: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4' },
+  { id: 'keys', name: 'Synth Pad / Keys', icon: 'M3 5h18v14H3zM8 5v14M13 5v14M18 5v14M8 12h0' },
+  { id: 'drums', name: 'Drums', icon: 'M4 9c0-2 3.600-3.500 8-3.500S20 7 20 9s-3.600 3.500-8 3.500S4 11 4 9zM4 9v7c0 2 3.600 3.500 8 3.500s8-1.500 8-3.500V9' },
+  { id: 'other', name: 'Track', icon: 'M4 12h2l2-6 3 12 3-15 3 12 1.500-3H21' },
 ]
 export interface Track { id: string; name: string; kind: Kind; mute: boolean; solo: boolean; volume: number; start: number; blob: Blob | null; pan?: number; bass?: number; mid?: number; treble?: number; lowcut?: boolean; comp?: number; reverb?: number; echo?: number }
 export interface Project { id: string; name: string; date: number; master: number; tracks: Track[]; band?: boolean }

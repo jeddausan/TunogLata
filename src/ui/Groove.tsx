@@ -81,9 +81,9 @@ export function Groove() {
         <div><small>Clear</small><button className="round" aria-label="Clear the pattern" onClick={() => { const e = emptyGroove(); void undoable('Pattern cleared', () => edit({ ...e, steps: g.data.steps, swing: g.data.swing, amount: g.data.amount, bass: fit(e.bass, g.data.steps), drums: Object.fromEntries(ROWS.map(r => [r.id, fit(e.drums[r.id], g.data.steps)])) as G['drums'] })) }}>✕</button></div></div>
       <Seg label="Part of the pattern" value={from} options={Array.from({ length: g.data.steps / 8 }, (_, i) => ({ id: i * 8, name: g.data.steps === 32 ? `${i * 8 + 1}–${i * 8 + 8}` : `Steps ${i * 8 + 1} to ${i * 8 + 8}` }))} onChange={setFrom} />
       <div className="grid">
-        {ROWS.map(r => <div className={`gridrow ${r.id}`} key={r.id}><span><Icon d={ICONS[r.id]} />{r.name}</span>{cells.map(i =>
+        {ROWS.map(r => <div className={`gridrow ${r.id}`} key={r.id}><span>{r.name}</span>{cells.map(i =>
           <button key={i} className={(i % 4 ? '' : 'beat') + (step === i ? ' now' : '')} aria-pressed={g.data.drums[r.id][i]} aria-label={`${r.name}, step ${i + 1}`} onClick={() => flip(r.id, i)} />)}</div>)}
-        <div className="gridrow bass"><span><Icon d={ICONS.bass} />Bass</span>{cells.map(i =>
+        <div className="gridrow bass"><span>Bass</span>{cells.map(i =>
           <button key={i} className={(i % 4 ? '' : 'beat') + (step === i ? ' now' : '')} aria-pressed={g.data.bass[i] !== null} aria-label={`Bass, step ${i + 1}: ${g.data.bass[i] === null ? 'empty' : name(g.data.bass[i]!)}`} onClick={() => paint(i)}>{g.data.bass[i] === null ? '' : name(g.data.bass[i]!)}</button>)}</div>
       </div>
       <h2>Live Finger Drumming</h2>

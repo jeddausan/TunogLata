@@ -112,7 +112,7 @@ export function Tuner() {
       <div className="col">
       {mode === 'mic' && <div className="block new">
         <Toggle label="Auto Mode" on={locked === null} onChange={v => { setLocked(v ? null : reading?.stringIndex ?? 0); smooth.current.reset(); setReading(null) }} />
-        <p className="hint">{locked === null ? 'Finds the string for you. Tap a string to lock onto it.' : `Listening only for the ${noteName(tuning.notes[locked])} string.`}</p>
+        <p className="hint">{locked === null ? 'Finds the string. Tap one to lock it.' : `Listening only for the ${noteName(tuning.notes[locked])} string.`}</p>
         <Slider label="Mic Gain" unit="%" min={50} max={400} step={10} value={Math.round(data.micGain * 100)} onChange={v => { set({ micGain: v / 100 }); if (micRef.current) micRef.current.gain.gain.value = v / 100 }} />
       </div>}
       {error && <p className="error" role="alert">{error}</p>}
